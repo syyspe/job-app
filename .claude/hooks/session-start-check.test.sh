@@ -66,9 +66,14 @@ check 'Stage 2 (Plan) — plan written, not committed.'
 commit plan
 check 'Stage 3 (Build) — plan committed, no code yet.'
 
-echo code >"$repo/code.txt"
+echo test >"$repo/code.test.txt"
 check 'Stage 3 (Build) — plan committed, work in progress.'
 
+# A step's failing test is committed but its code isn't: still building.
+commit 'Red: demo step 1'
+check "Stage 3 (Build) — a step's failing test is committed, its code isn't."
+
+echo code >"$repo/code.txt"
 commit code
 check 'Stage 4 (Ship)'
 

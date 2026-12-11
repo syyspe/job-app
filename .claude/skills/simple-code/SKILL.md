@@ -19,9 +19,9 @@ The required workflow for any new behavior, not just bug fixes:
 3. **Refactor** — simplify without changing behavior, re-running tests
    after each step.
 
-This is the same discipline `.claude/skills/sdlc/stages/3-build.md` already
-names for bug fixes — this skill makes it
-the default for all new code.
+`.claude/skills/sdlc/stages/3-build.md` turns this into commits: each step's
+failing test is committed (`Red:`) before its code, so the order can be
+checked afterwards.
 
 ## Limits
 

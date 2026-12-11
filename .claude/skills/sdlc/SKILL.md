@@ -29,7 +29,7 @@ No output → `001`.
 |---|---|---|---|---|
 | 1. Brief | `brief/<slug>.md` | `stages/1-brief.md` | Brief committed | Stage 2 — in plan mode |
 | 2. Plan | `plans/<slug>.plan.md` | `stages/2-plan.md` | Plan committed **before** any code | Stage 3 — `/model sonnet`, auto mode |
-| 3. Build | The code and its tests | `stages/3-build.md` | Code committed | Stage 4 — still `/model sonnet` |
+| 3. Build | Each step's failing test, then its code | `stages/3-build.md` | Last step's code committed | Stage 4 — still `/model sonnet` |
 | 4. Ship | Verification, review, and a PR | `stages/4-ship.md` | The user reads the PR and merges | — |
 
 Paths are relative to this skill's directory. **Read only the stage file you
@@ -56,7 +56,9 @@ Read it off the branch, in this order — first match wins:
    git log "$plan_commit"..HEAD -- . ':(exclude)brief' ':(exclude)plans'
    ```
 
-   Output → Stage 4. Empty → Stage 3, not started. Date it from the commit
+   Output → Stage 4, unless `HEAD`'s subject starts with `Red:`: a step's
+   test is committed and its code isn't, so Stage 3, in progress. Empty →
+   Stage 3, not started. Date it from the commit
    that *added* the plan, not the last one to touch it.
 
 The SessionStart hook (`.claude/hooks/session-start-check.sh`) runs the same

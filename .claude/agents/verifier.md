@@ -21,6 +21,7 @@ session missed or rationalized away, not to rubber-stamp it.
    cat "plans/$b.plan.md"
    git status --porcelain
    git diff --stat "$base"
+   git log --reverse --stat --format='--- %h %s%n%b' "$base"..HEAD | head -200
    grep -n -A2 '^- \(Errors\|Logging\|UI\):' CLAUDE.md
    ```
 
@@ -46,7 +47,16 @@ session missed or rationalized away, not to rubber-stamp it.
    includes each case under the plan's "Failure cases": find the test for it
    by name and confirm it asserts the status or exit code and message the
    plan says the caller gets. A failure case with no test is a FAIL.
-5. **Check the contracts were recorded.** If the plan has a Contracts
+5. **Check each test went red before its code.** From the log above: every
+   Work order step that names a test needs a `Red:` commit for it, earlier
+   than the commit with that step's code. The `Red:` commit touches only
+   tests, plus at most a do-nothing stub of the new signature; its body shows
+   the test failing on its assertion, not on an import or compile error. The
+   test must not change between that commit and the head, unless a later
+   commit message says why. A step with a test but no `Red:` commit, or a
+   `Red:` commit that already holds the implementation, is a FAIL. Steps the
+   plan marks "none: no behaviour change" are exempt.
+6. **Check the contracts were recorded.** If the plan has a Contracts
    section — or the diff adds an endpoint, CLI command or external
    I/O while the grep above still shows `not decided yet` — then both the
    `Errors:` and `Logging:` lines in `CLAUDE.md` must be replaced in this

@@ -116,14 +116,21 @@ iterate, then write $plan from plans/TEMPLATE.plan.md and commit it BEFORE any
 code. Full instructions: .claude/skills/sdlc/stages/2-plan.md"
 elif [ -n "$(git status --porcelain 2>/dev/null)" ]; then
   stage="Stage 3 (Build) — plan committed, work in progress."
-  next="finish $plan's work order and commit it; if the implementation departed
-from the plan, update $plan in the same commit. That commit ends the stage.
+  next="finish $plan's work order, red-green-refactor: each step's failing test
+in a Red: commit, then its code. If the implementation departed from the plan,
+update $plan in the same commit. The last step's code commit ends the stage.
 Full instructions: .claude/skills/sdlc/stages/3-build.md"
 elif [ -z "$code" ]; then
   stage="Stage 3 (Build) — plan committed, no code yet."
-  next="implement $plan's work order and commit it — simple-code applies from
-the first line. That commit is this session's whole job and ends the stage.
+  next="implement $plan's work order one step at a time, red-green-refactor:
+commit each step's failing test (subject Red: ...) before its code. simple-code
+applies from the first line. The last step's code commit ends the stage.
 Full instructions: .claude/skills/sdlc/stages/3-build.md"
+elif git log -1 --format=%s 2>/dev/null | grep -q '^Red:'; then
+  stage="Stage 3 (Build) — a step's failing test is committed, its code isn't."
+  next="make the last Red: commit's test pass without editing it, refactor,
+commit the code, then carry on with $plan's work order. The last step's code
+commit ends the stage. Full instructions: .claude/skills/sdlc/stages/3-build.md"
 else
   stage="Stage 4 (Ship) — code committed since the plan."
   next="read .claude/skills/sdlc/stages/4-ship.md and run its steps in order."
