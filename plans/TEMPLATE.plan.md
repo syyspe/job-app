@@ -12,8 +12,12 @@ date: <YYYY-MM-DD>
 
 ## Work order
 
-1. ...
+1. `<what this step does>` — test: `<the test that fails until this step
+   is done, or "none: no behaviour change">`
 2. ...
+
+Each step that names a test is built red, green, refactor: the test is
+committed failing before its code (`.claude/skills/sdlc/stages/3-build.md`).
 
 ## Contracts
 
@@ -36,6 +40,9 @@ Delete this section if no stream in flight overlaps this plan's Affected
 files or contracts.
 
 ## Tests
+
+A summary: every New test here is also named by the Work order step it
+drives.
 
 - New: `<test to add>`
 - Updated: `<test to update>`

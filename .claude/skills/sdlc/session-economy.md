@@ -75,8 +75,12 @@ session's job, done by a session that has to read the diff cold.
   the boundary most often crossed without noticing: the plan is fresh in
   context, step 1 looks small, and starting it costs nothing visible. It
   approves the plan only.
-- **The failing test is committed before the fix.** A test edited during the
-  fix has stopped being evidence.
+- **Each failing test is committed before its code.** A test written after
+  the code passes on its first run, which only shows it agrees with the code.
+  Red-green-refactor kept to memory looks the same afterwards as code-first,
+  once both land in one commit; a `Red:` commit ahead of the code is what lets
+  `verifier` tell them apart. A test edited while making it pass has stopped
+  being evidence.
 - **Unplanned work is named in the PR body.** It isn't automatically wrong,
   but it should reach the user as a decision, not as a surprise found while
   reading.
