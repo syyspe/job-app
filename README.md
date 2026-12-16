@@ -37,9 +37,13 @@ default, so it fails fast at startup if either is missing:
 - `UPLOADS_DIR` — full path to the uploads directory
 - `SEED_USERNAME` / `SEED_PASSWORD` — the login `npm run seed` creates
 
-Five more are optional:
+Six more are optional:
 
 - `PORT` — the port the API listens on (default 3001)
+- `LISTEN_HOSTS` — the addresses the API listens on, comma-separated (e.g.
+  `127.0.0.1,192.168.100.9`), all on the one `PORT`. Unset, it listens on
+  all interfaces. A list with an empty entry, or an address that can't be
+  bound, fails at startup.
 - `PAGE_SIZE` — how many applications one page of the list shows (default 7).
   The client asks the API for it, so changing it needs a server restart only —
   no rebuild. Anything that isn't a whole number of at least 1 fails at

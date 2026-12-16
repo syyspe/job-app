@@ -106,8 +106,9 @@ Presentational components, each with a test beside it. By surface:
 
 ## `server/` — the Express API
 
-`index.ts` reads the env and listens. `app.ts` is wiring only — routers,
-static files, error handler — including the mount order `auth router →
+`index.ts` reads the env and listens — one server per `LISTEN_HOSTS`
+address, or one on all interfaces when it's unset. `app.ts` is wiring only —
+routers, static files, error handler — including the mount order `auth router →
 requireSession → the rest`, which is what protects everything, and
 `requireAdmin` mounted at `/api/users` alone, which is what keeps the user
 routes to admins. `requireAgentAccess` is mounted at `/api/agent`, ahead of

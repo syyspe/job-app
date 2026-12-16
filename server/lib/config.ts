@@ -42,3 +42,13 @@ function readTlsFile(name: string, path: string): Buffer {
     throw new Error(`${name} could not be read: ${path} (${code})`, { cause: error })
   }
 }
+
+// An empty value counts as unset, as with parseTls: listen on all interfaces.
+export function parseListenHosts(raw: string | undefined): string[] | undefined {
+  if (!raw) return undefined
+  const hosts = raw.split(',').map((host) => host.trim())
+  if (hosts.includes('')) {
+    throw new Error(`LISTEN_HOSTS must be a comma-separated list of addresses (got "${raw}")`)
+  }
+  return hosts
+}

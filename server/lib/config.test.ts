@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_PAGE_SIZE, parseLogLevel, parsePageSize, parseTls } from './config.ts'
+import { DEFAULT_PAGE_SIZE, parseListenHosts, parseLogLevel, parsePageSize, parseTls } from './config.ts'
 
 test('an unset PAGE_SIZE means the default', () => {
   expect(parsePageSize(undefined)).toBe(DEFAULT_PAGE_SIZE)
@@ -75,4 +75,18 @@ test('two readable files come back as the cert and key', () => {
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test.each([undefined, ''])('LISTEN_HOSTS %o means all interfaces', (raw) => {
+  expect(parseListenHosts(raw)).toBeUndefined()
+})
+
+test('a comma-separated list gives each address, trimmed', () => {
+  expect(parseListenHosts(' 127.0.0.1 , 192.168.100.9')).toEqual(['127.0.0.1', '192.168.100.9'])
+})
+
+test('an empty entry is rejected', () => {
+  expect(() => parseListenHosts('127.0.0.1,,::1')).toThrow(
+    'LISTEN_HOSTS must be a comma-separated list of addresses (got "127.0.0.1,,::1")',
+  )
 })
