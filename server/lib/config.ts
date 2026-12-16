@@ -42,3 +42,7 @@ function readTlsFile(name: string, path: string): Buffer {
     throw new Error(`${name} could not be read: ${path} (${code})`, { cause: error })
   }
 }
+
+export function parseListenHosts(raw: string | undefined): string[] | undefined {
+  return [raw ?? '']
+}
