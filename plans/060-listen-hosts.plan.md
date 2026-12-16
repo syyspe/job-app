@@ -31,9 +31,10 @@ need any coordination with the others. A server emits `'error'` only from
 - `server/index.ts`:
   - `const hosts = readOrExit(() => parseListenHosts(process.env.LISTEN_HOSTS))`.
   - One small `listenOn(host: string | undefined)` function. It builds the
-    server: `https.createServer(tls, app)` (still under `readOrExit`) when TLS
-    is on, `http.createServer(app)` otherwise. This replaces `app.listen`,
-    which does the same thing internally.
+    server through a `createServer()` helper beside it:
+    `https.createServer(tls, app)` (still under `readOrExit`) when TLS is on,
+    `http.createServer(app)` otherwise. This replaces `app.listen`, which
+    does the same thing internally.
   - The function attaches the `'error'` handler, which prints
     `could not listen on <host ?? "all interfaces">:<port> (<code>)` to stderr
     and exits 2. Then it calls `server.listen(port, host, onListening)`.
