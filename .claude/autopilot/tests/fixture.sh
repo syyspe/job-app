@@ -81,6 +81,8 @@ fixture() {
   fake="$dir/fake" work="$dir/app-001-export"
   mkdir -p "$fake" "$dir/app/.claude" && cd "$dir/app" || exit 1
   cp -r "$SOURCE/.claude/autopilot" .claude/
+  # The tests' own config, not the project's: a project's setup would run here.
+  cp "$HERE/config.json" .claude/autopilot/config.json
   rm -r .claude/autopilot/tests
   mkdir -p .claude/skills/document
   cp "$SOURCE/.claude/skills/document/doc-check.py" .claude/skills/document/
