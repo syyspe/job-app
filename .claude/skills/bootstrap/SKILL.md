@@ -288,8 +288,9 @@ Edit:
   variable that gets filled in per piece of work, not a setup placeholder.
 - **`README.md`** — replace the title and opening framing with the real
   project name/purpose. Leave the pointers to `/sdlc` and the `sdlc` skill
-  as-is. Delete the "Maintaining this skeleton itself" section: it is about
-  the skeleton, and points at `meta/`, which this project won't have.
+  as-is. Delete the "Already have a repo with code?" and "Maintaining this
+  skeleton itself" sections: they are about the skeleton, and point at
+  `plugin/` and `meta/`, which this project won't have.
 - **`REVIEW.md`** — fill "Excluded paths" with the stack's known
   generated/build dirs (Next.js → `.next/`, `node_modules/`; Django →
   `.venv/`, `__pycache__/`, `staticfiles/`; with Playwright,
