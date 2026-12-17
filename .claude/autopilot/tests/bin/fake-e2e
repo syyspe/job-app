@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Stands in for a project's E2E command in tests: Playwright Test, or pytest
+# with pytest-playwright.
+#
+# Counts its calls in FAKE_DIR/e2e.calls. On call <n>, with Playwright's JSON
+# reporter asked for (PW_TEST_REPORTER=json), it writes FAKE_DIR/e2e.<n>.json,
+# or else FAKE_DIR/e2e.json, to PLAYWRIGHT_JSON_OUTPUT_FILE, if there is one.
+# With no such file, and --junitxml and --output in PYTEST_ADDOPTS, it writes
+# FAKE_DIR/e2e.<n>.xml, or else FAKE_DIR/e2e.xml, there instead, with OUTPUT
+# in it replaced by the --output folder, and copies FAKE_DIR/*.png into that
+# folder. Exits with what FAKE_DIR/e2e.exit says, 0 if it doesn't exist.
+# Leaves what it found changed in the tree in FAKE_DIR/e2e.<n>.saw, and
+# PYTEST_ADDOPTS in FAKE_DIR/e2e.<n>.opts.
+echo "fake e2e ran"
+n=$(($(cat "$FAKE_DIR/e2e.calls" 2>/dev/null || echo 0) + 1))
+echo "$n" >"$FAKE_DIR/e2e.calls"
+git status --porcelain >"$FAKE_DIR/e2e.$n.saw"
+echo "${PYTEST_ADDOPTS:-}" >"$FAKE_DIR/e2e.$n.opts"
+report="$FAKE_DIR/e2e.$n.json"
+[ -e "$report" ] || report="$FAKE_DIR/e2e.json"
+junit="$FAKE_DIR/e2e.$n.xml"
+[ -e "$junit" ] || junit="$FAKE_DIR/e2e.xml"
+if [ "${PW_TEST_REPORTER:-}" = json ] && [ -e "$report" ]; then
+  cp "$report" "$PLAYWRIGHT_JSON_OUTPUT_FILE"
+elif [[ ${PYTEST_ADDOPTS:-} == *--junitxml=* ]] && [ -e "$junit" ]; then
+  eval "set -- ${PYTEST_ADDOPTS:-}"
+  for option in "$@"; do
+    case $option in
+      --output=*) output=${option#--output=} ;;
+      --junitxml=*) xml=${option#--junitxml=} ;;
+    esac
+  done
+  mkdir -p "$output"
+  cp "$FAKE_DIR"/*.png "$output" 2>/dev/null
+  sed "s|OUTPUT|$output|g" "$junit" >"$xml"
+fi
+exit "$(cat "$FAKE_DIR/e2e.exit" 2>/dev/null || echo 0)"

@@ -1,0 +1,28 @@
+{
+  "setup": "",
+  "gate_retries": 2,
+  "rework_rounds": 2,
+  "before_after": true,
+  "test_files": [
+    "test/*", "tests/*", "*/test/*", "*/tests/*", "__tests__/*", "*/__tests__/*",
+    "spec/*", "*/spec/*", "e2e/*", "*/e2e/*", "conftest.py", "test_*", "*/test_*",
+    "*_test.*", "*_spec.*", "*.test.*", "*.spec.*", "*Test.*", "*Tests.*"
+  ],
+  "security_paths": [
+    "*auth*", "*login*", "*session*", "*password*", "*secret*", "*token*", "*crypt*",
+    "*permission*", "*upload*", "*route*", "*endpoint*", "*controller*", "*middleware*",
+    "*server*", "*handler*", "*webhook*", "*import*", "*pars*",
+    "api/*", "*/api/*", "*.sql",
+    "*package.json", "*requirements*.txt", "*pyproject.toml", "*go.mod", "*Cargo.toml", "*Gemfile", "*pom.xml", "*build.gradle*", "*.csproj",
+    "*Dockerfile*"
+  ],
+  "run": {"turns": 400, "usd": 25, "tokens": 2500000, "minutes": 180},
+  "stages": {
+    "plan": {"turns": 50, "usd": 5, "tokens": 450000, "minutes": 20},
+    "plan-check": {"turns": 30, "usd": 3, "tokens": 300000, "minutes": 15},
+    "build": {"turns": 250, "usd": 12, "tokens": 1000000, "minutes": 90},
+    "verify": {"turns": 40, "usd": 4, "tokens": 450000, "minutes": 20},
+    "review": {"turns": 60, "usd": 8, "tokens": 800000, "minutes": 30},
+    "docs": {"turns": 30, "usd": 3, "tokens": 300000, "minutes": 15}
+  }
+}

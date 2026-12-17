@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Stands in for the real CLI in tests: replays recordings, costs nothing.
+
+FAKE_REPLAY  names from recordings/, one per call, separated by spaces.
+             "crash" writes to stderr and exits 1.
+FAKE_DIR     where it counts its calls and writes each one's arguments and
+             prompt (<call>.args, <call>.prompt).
+FAKE_REJECT  set: reports the usage window as reached. No real one was
+             recorded; the event is an ordinary one with its status changed.
+FAKE_DEAF    set: ignores SIGINT.
+FAKE_DIRTY_EXIT  set: exits 130 after its result, as if interrupted on the
+             way out.
+FAKE_LOGGED_OUT  set: `claude auth status` fails.
+
+A file <call>.do in FAKE_DIR is run as a shell script before that call's
+replay, in the session's directory: it is what the agent does. A file
+<call>.report is the structured output the call returns. A file <call>.skills
+names the skills it loads, separated by spaces.
+
+Transcripts go to CLAUDE_CONFIG_DIR, where the real CLI keeps them. A
+recording that ended in an interrupt waits for one before its result, and
+gives up after 5 seconds, leaving a file gave-up in FAKE_DIR.
+"""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+RECORDINGS = Path(__file__).parent.parent / "recordings"
+REJECTED = {
+    "type": "rate_limit_event",
+    "rate_limit_info": {
+        "status": "rejected",
+        "resetsAt": 1800000000,
+        "rateLimitType": "five_hour",
+    },
+}
+# U+2028 unescaped in a string, as the real CLI writes it.
+LINE_SEPARATOR = '{"type": "user", "text": "a\u2028b"}\n'
+interrupted = False
+
+
+def on_interrupt(*_):
+    global interrupted
+    interrupted = True
+
+
+def wait_for_interrupt():
+    deadline = time.monotonic() + 5
+    while not interrupted or os.environ.get("FAKE_DEAF"):
+        if time.monotonic() > deadline:
+            Path(os.environ["FAKE_DIR"], "gave-up").touch()
+            sys.exit("fake claude: nobody interrupted it")
+        time.sleep(0.01)
+
+
+def write_transcripts(name, args):
+    flag = "--resume" if "--resume" in args else "--session-id"
+    session = args[args.index(flag) + 1]
+    project = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "-work"
+    for kind, path in (
+        ("transcript", project / f"{session}.jsonl"),
+        ("subagent", project / session / "subagents" / "agent-1.jsonl"),
+    ):
+        source = RECORDINGS / f"{name}.{kind}.jsonl"
+        if source.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "a", encoding="utf-8") as file:
+                file.write(source.read_text())
+                file.write(LINE_SEPARATOR)
+
+
+def load_skills(names):
+    for name in names:
+        result = {"success": True, "commandName": name}
+        event = {"type": "user", "parent_tool_use_id": None, "tool_use_result": result}
+        print(json.dumps(event), flush=True)
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(LINE_SEPARATOR, end="", flush=True)
+
+
+def replay(name, report):
+    for line in (RECORDINGS / f"{name}.jsonl").read_text().splitlines():
+        event = json.loads(line)
+        if event["type"] == "stream_event" and os.environ.get("FAKE_REJECT"):
+            print(json.dumps(REJECTED), flush=True)
+        if event["type"] == "result":
+            if event["terminal_reason"] == "aborted_streaming":
+                wait_for_interrupt()
+            if report.exists():
+                event["structured_output"] = json.loads(report.read_text())
+            print(json.dumps(event), flush=True)
+            if os.environ.get("FAKE_DIRTY_EXIT"):
+                sys.exit(130)
+            sys.exit(1 if event["is_error"] else 0)
+        print(json.dumps(event), flush=True)
+
+
+def main():
+    if sys.argv[1:] == ["auth", "status"]:
+        sys.exit(1 if os.environ.get("FAKE_LOGGED_OUT") else 0)
+    signal.signal(signal.SIGINT, on_interrupt)
+    calls = Path(os.environ["FAKE_DIR"])
+    call = len(list(calls.glob("*.args"))) + 1
+    (calls / f"{call}.args").write_text(" ".join(sys.argv[1:]))
+    (calls / f"{call}.prompt").write_text(sys.stdin.read())
+    name = os.environ["FAKE_REPLAY"].split()[call - 1]
+    if name == "crash":
+        sys.exit("fake claude: crashed")
+    write_transcripts(name, sys.argv)
+    if (calls / f"{call}.do").exists():
+        subprocess.run(["bash", calls / f"{call}.do"], check=True, stdout=sys.stderr)
+    skills = calls / f"{call}.skills"
+    if skills.exists():
+        load_skills(skills.read_text().split())
+    replay(name, calls / f"{call}.report")
+
+
+main()
