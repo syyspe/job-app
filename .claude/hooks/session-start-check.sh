@@ -2,9 +2,13 @@
 # SessionStart hook, two jobs:
 #
 #   1. Unconfigured clone (no .claude/.bootstrapped) — push the session into
-#      the bootstrap skill.
+#      the bootstrap skill. Unless it is the skeleton itself, whose origin is
+#      the source repo in .claude/skeleton.json: that is pointed at the meta
+#      skill instead, on every branch.
 #   2. Configured repo — report where the current branch stands in the loop
-#      and what the next action is. The stage is derived from the artifact
+#      and what the next action is (on the default branch: which streams are
+#      done, in progress and not started, via the sdlc skill's streams.sh).
+#      The stage is derived from the artifact
 #      chain itself — which of brief/plan are committed in HEAD for the
 #      branch slug, and whether code has landed since the plan commit —
 #      never from separate state and never from an approval flag. Every
@@ -17,12 +21,9 @@
 set -euo pipefail
 cd "$CLAUDE_PROJECT_DIR" 2>/dev/null || exit 0
 
-if [ ! -f .claude/.bootstrapped ]; then
-  cat <<'EOF'
-{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "This is an unconfigured clone of the ai-sdlc-skeleton (no .claude/.bootstrapped marker). Start the bootstrap flow immediately in your first message: a one-line intro plus the first question (project name and purpose) in the same message — don't ask permission to begin, and don't bundle further questions in with it. Follow .claude/skills/bootstrap/SKILL.md exactly: one question at a time, waiting for each reply, including its tech-stack scaffolding step."}}
-EOF
-  exit 0
-fi
+# The autopilot tells its agents what to do. The instructions below are for a
+# session with a user in it.
+[ -z "${AUTOPILOT_RUN:-}" ] || exit 0
 
 HOWTO="Orientation, not a script to recite: if the user opens with something \
 open-ended (what next, let's continue, hi), lead with the stage and next \
@@ -50,16 +51,115 @@ checklist_line() {
   fi
 }
 
+# owner/repo from an https or ssh remote URL, without a trailing .git.
+repo_path() {
+  printf '%s\n' "$1" | sed -E 's#\.git$##; s#^.*[:/]([^/]+/[^/]+)$#\1#'
+}
+
+# The skeleton itself, not a project made from it: its origin remote is the
+# repo .claude/skeleton.json names as its source. A copy made from the
+# template has a remote of its own.
+is_skeleton() {
+  source=$(python3 -c 'import json
+print(json.load(open(".claude/skeleton.json"))["source"])' 2>/dev/null) || return 1
+  origin=$(git remote get-url origin 2>/dev/null) || return 1
+  [ "$(repo_path "$source")" = "$(repo_path "$origin")" ]
+}
+
+# Work on the skeleton is meta work: the meta skill, never bootstrap.
+skeleton_status() {
+  slug=$(git rev-parse --abbrev-ref HEAD)
+  intro="This is the ai-sdlc-skeleton itself (origin is .claude/skeleton.json's
+source), not a project made from it: don't start bootstrap. Work on the
+skeleton is meta work, done by the meta skill (.claude/skills/meta/SKILL.md)
+on a meta-<name> branch, with its brief and plan in meta/."
+  case "$slug" in
+    meta-*) ;;
+    *) emit "$intro" ;;
+  esac
+  name=${slug#meta-}
+  emit "$intro
+
+Branch: $slug
+$(checklist_line "meta/brief/$name.md")
+$(checklist_line "meta/plans/$name.plan.md")
+
+Next: the meta skill's step for the first unchecked item; with both
+committed, build the plan, then ship."
+}
+
+if is_skeleton; then
+  skeleton_status
+fi
+
+if [ ! -f .claude/.bootstrapped ]; then
+  cat <<'EOF'
+{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "This is an unconfigured clone of the ai-sdlc-skeleton (no .claude/.bootstrapped marker). Start the bootstrap flow immediately in your first message: a one-line intro plus the first question (project name and purpose) in the same message — don't ask permission to begin, and don't bundle further questions in with it. Follow .claude/skills/bootstrap/SKILL.md exactly: one question at a time, waiting for each reply, including its tech-stack scaffolding step."}}
+EOF
+  exit 0
+fi
+
 slug=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || exit 0
 [ -n "$slug" ] || exit 0
 
+NEW_BRIEF="Stage 1 (Brief) on a new slug — next sequence number plus a short
+kebab-case name, e.g. 007-csv-export (the sdlc skill says how to number it) —
+run git checkout -b <slug>, then write brief/<slug>.md from brief/TEMPLATE.md."
+
+# The state of every stream, from the sdlc skill's own script, so the two
+# can't drift. Local refs only: no fetch here, to keep session start fast.
+default_branch_status() {
+  streams=$(bash .claude/skills/sdlc/streams.sh 2>/dev/null) || streams=""
+  waiting=$(printf '%s\n' "$streams" | awk -F'\t' '$2 == "not started" { print "  " $1 }')
+  active=$(printf '%s\n' "$streams" | awk -F'\t' '$2 == "in progress" { print "  " $1 " — " $3 }')
+
+  printf 'Loop status: on the default branch (%s) — no work stream checked out.\n' "$slug"
+  printf 'Streams, as of the last git fetch:\n'
+  printf 'Not started:\n%s\n' "${waiting:-  none}"
+  printf 'In progress:\n%s\n\n' "${active:-  none}"
+
+  if [ -n "$waiting" ]; then
+    printf 'Next: ask the user which to do — start a not-started brief, lowest
+number first (git checkout -b <slug> origin/HEAD; its brief is already
+committed, so it opens at Stage 2), or %s\n' "$NEW_BRIEF"
+  else
+    printf 'Next: %s\n' "$NEW_BRIEF"
+  fi
+}
+
 case "$slug" in
   main | master | HEAD)
-    emit "Loop status: on the default branch ($slug) — no work stream checked out.
+    emit "$(default_branch_status)
 
-Next: Stage 1 (Brief). Pick a slug — next sequence number plus a short
-kebab-case name, e.g. 007-csv-export (the sdlc skill says how to number it) —
-run git checkout -b <slug>, then write brief/<slug>.md from brief/TEMPLATE.md.
+$HOWTO"
+    ;;
+  backlog-*)
+    emit "Loop status — branch: $slug, a backlog branch: briefs to start later,
+no plans and no code.
+
+Next: write each brief as brief/<slug>.md from brief/TEMPLATE.md, each taking
+its own sequence number (the sdlc skill says how), interviewing the user one
+question at a time, and commit them. Then ship by Stage 4's light path. Full
+instructions: .claude/skills/sdlc/stages/1-brief.md
+
+$HOWTO"
+    ;;
+  docs-baseline)
+    emit "Loop status — branch: $slug, documenting an existing codebase: docs
+only, no brief, plan or code.
+
+Next: the user started /document-baseline here. It continues only when they
+run /document-baseline again — suggest that rather than starting a pass
+yourself; its SKILL.md works out which pass is next.
+
+$HOWTO"
+    ;;
+  docs-*)
+    emit "Loop status — branch: $slug, a documentation branch: docs only, no
+brief, plan or code.
+
+Next: the document skill — /document audit for an audit, /document to bring
+docs in step with the code — then ship by Stage 4's light path.
 
 $HOWTO"
     ;;

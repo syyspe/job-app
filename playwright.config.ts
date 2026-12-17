@@ -9,16 +9,19 @@ const dataDir = mkdtempSync(join(tmpdir(), 'job-app-e2e-'))
 export default defineConfig({
   testDir: './e2e',
   use: { baseURL: 'http://localhost:5173' },
+  // Never reuse a running server: it may be another checkout's (the
+  // autopilot's worktree, or the main one), so tests would pass against code
+  // that isn't this branch's. A taken port fails loudly instead.
   webServer: [
     {
       command: 'npm run dev',
       url: 'http://localhost:5173',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
     },
     {
       command: 'npm run seed && node server/index.ts',
       url: 'http://localhost:3001/api/applications',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       env: {
         DB_PATH: join(dataDir, 'app.db'),
         UPLOADS_DIR: join(dataDir, 'uploads'),

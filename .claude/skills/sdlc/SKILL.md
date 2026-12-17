@@ -13,23 +13,58 @@ branch are the state.**
 
 One slug names the branch and every artifact on it: a three-digit sequence
 number plus a short kebab-case name (e.g. `007-csv-export`), so `brief/` and
-`plans/` list in the order the work was started. The number is one more than
-the highest already taken — by a brief on the default branch or by any
-branch, local or remote, so parallel streams don't collide:
+`plans/` list in the order the briefs were written. The number is one more
+than the highest already taken — by a branch name or by a brief on any
+branch, local or remote, so parallel streams and an open backlog PR don't
+collide:
 
 ```bash
 git fetch --quiet origin
-{ git ls-tree --name-only origin/HEAD brief/; git branch -a --format='%(refname:short)'; } \
+git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin \
+  | while read -r ref; do echo "$ref"; git ls-tree --name-only "$ref" brief/; done \
   | sed -nE 's#^(.*/)?([0-9]{3})-.*#\2#p' | sort -n | tail -1
 ```
 
 No output → `001`.
 
+## Which streams exist
+
+The same rule holds across streams: their state is read off git, never
+stored in a status field.
+
+```bash
+git fetch --quiet origin
+bash .claude/skills/sdlc/streams.sh
+```
+
+One line per slug: **done** (its plan is on the default branch — only a
+merged PR puts it there), **in progress** (a branch named for it exists, with
+the stage read off that branch), or **not started** (its brief is on the
+default branch and nothing else is). The script's header says why done is
+checked first.
+
+**Backlog.** To write briefs now and start them later, write them on a
+branch named `backlog-<short-name>` (no number: it orders nothing itself),
+each brief taking its own number, and open a PR. That session is Stage 1
+only — no plans, no code — and ships by Stage 4's light path. Once merged,
+each brief shows as not started.
+
+**Docs branches.** Documentation work that isn't part of a feature — an
+audit (`/document audit`), or documenting an existing codebase
+(`/document-baseline`, only when the user asks for it) — goes on a branch
+named `docs-<short-name>`. No brief, no plan: the `document` skill says what
+to do, and it ships by Stage 4's light path. A feature's own docs are
+updated in its Ship session instead, by Stage 4's docs step.
+
+**Dropping a brief.** Delete `brief/<slug>.md` in a PR (a backlog PR is
+fine); history keeps it. If its branch exists, delete that too, or it keeps
+showing as in progress. Don't add a status field for it.
+
 | Stage | Artifact | Instructions | Ends when | Next session |
 |---|---|---|---|---|
 | 1. Brief | `brief/<slug>.md` | `stages/1-brief.md` | Brief committed | Stage 2 — in plan mode |
-| 2. Plan | `plans/<slug>.plan.md` | `stages/2-plan.md` | Plan committed **before** any code | Stage 3 — `/model sonnet`, auto mode |
-| 3. Build | Each step's failing test, then its code | `stages/3-build.md` | Last step's code committed | Stage 4 — still `/model sonnet` |
+| 2. Plan | `plans/<slug>.plan.md` | `stages/2-plan.md` | Plan committed **before** any code | Stage 3 — auto mode |
+| 3. Build | Each step's failing test, then its code | `stages/3-build.md` | Last step's code committed | Stage 4 |
 | 4. Ship | Verification, review, and a PR | `stages/4-ship.md` | The user reads the PR and merges | — |
 
 Paths are relative to this skill's directory. **Read only the stage file you
@@ -37,12 +72,19 @@ land in.**
 
 Why the process is shaped this way: `session-economy.md` in this directory.
 
+**Unattended.** The autopilot can take a stream from its committed brief to a
+draft PR by itself, in the same stages and with the same artifacts. The
+`autopilot` skill checks the brief and gives the command. Offer it when the
+user asks for it, not at every handoff.
+
 ## Work out where you are
 
 Read it off the branch, in this order — first match wins:
 
 1. `git rev-parse --abbrev-ref HEAD`. On `main`/`master`, no work stream is
-   checked out: the next action is Stage 1 on a new branch.
+   checked out: see Stage 0 below. On `backlog-*`, this is a backlog
+   session — see "Which streams exist". On `docs-*`, a documentation
+   session — see "Docs branches".
 2. Otherwise the branch name is the slug. An artifact counts only once it is
    committed: `git cat-file -e HEAD:<path>` succeeds for `brief/<slug>.md`
    and `plans/<slug>.plan.md`. An artifact not in `HEAD` → you are in the
@@ -58,23 +100,31 @@ Read it off the branch, in this order — first match wins:
 
    Output → Stage 4, unless `HEAD`'s subject starts with `Red:`: a step's
    test is committed and its code isn't, so Stage 3, in progress. Empty →
-   Stage 3, not started. Date it from the commit
-   that *added* the plan, not the last one to touch it.
+   Stage 3, not started. Date it from the commit that *added* the plan, not
+   the last one to touch it.
 
 The SessionStart hook (`.claude/hooks/session-start-check.sh`) runs the same
 rules once per session and names the stage file. Re-derive them here rather
 than trusting a stale reading from the top of the conversation — a commit
 landing mid-session moves the branch to the next stage.
 
-**Stage 0 — nothing started.** Take the next number, agree the name part of
-the slug with the user, then
-`git checkout -b <slug>`. Running two streams at once? Use the `worktree`
+**Stage 0 — nothing checked out.** Run "Which streams exist" above. If any
+brief is not started, offer those first, lowest number first, alongside the
+option of a new one — the user picks:
+
+- **A not-started brief** — `git checkout -b <slug> origin/HEAD`. Its brief
+  is already committed, so the branch opens at Stage 2.
+- **A new one** — take the next number, agree the name part of the slug with
+  the user, then `git checkout -b <slug>`. Stage 1.
+
+Never start a slug that is already in progress: that stream has a branch,
+and probably a session. Running two streams at once? Use the `worktree`
 skill instead of switching branches in place.
 
 ## Handing off between stages
 
 At each "Ends when" in the table: say the stage is done, name the next action
-in one line, suggest a fresh session (with the table's model and mode), and
+in one line, suggest a fresh session (in the table's mode), and
 stop there. Don't take the next stage's first action in the same message, and
 don't offer to. Say it once — if the user would rather keep going, keep going.
 

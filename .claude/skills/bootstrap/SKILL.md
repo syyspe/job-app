@@ -1,6 +1,6 @@
 ---
 name: bootstrap
-description: Use at the start of a session in a freshly cloned/templated copy of this skeleton that hasn't been configured yet (no .claude/.bootstrapped file — session-start-check.sh detects this and pushes the session here). Also user-invocable any time as /bootstrap to redo setup. Walks through project name, purpose, tech stack, and real current versions one question at a time, optionally scaffolds the project for the chosen stack, then fills in every current placeholder across CLAUDE.md, README.md, REVIEW.md, and .claude/hooks/, and finishes by walking the user into Stage 1 — their first brief/<slug>.md.
+description: Use at the start of a session in a freshly cloned/templated copy of this skeleton that hasn't been configured yet (no .claude/.bootstrapped file — session-start-check.sh detects this and pushes the session here). Also user-invocable any time as /bootstrap to redo setup. Walks through project name, purpose, tech stack, and real current versions one question at a time, optionally scaffolds the project for the chosen stack, then fills in every current placeholder across CLAUDE.md, README.md, REVIEW.md, and .claude/hooks/, sets up the autopilot's config, deletes the skeleton-only paths, starts docs/ (content plan and architecture page), and finishes by walking the user into Stage 1 — their first brief/<slug>.md.
 ---
 
 # Bootstrap a new project from this skeleton
@@ -152,6 +152,85 @@ Per-stack commands, using the version chosen in Step 3:
   — doesn't generate a conflicting README, safe to run directly at the
   repo root. Write `.nvmrc`/`engines.node`.
 
+## Step 4b — end-to-end tests (UI stacks only)
+
+Only if a stack with a UI was scaffolded in Step 4: Next.js, React + Node,
+Django. Skip it for Plain Node/TS and for a CLI; their proof is commands and
+their output. An Other stack that renders a UI gets the question too, but no
+command: say Playwright is set up by hand and leave the `E2E:` line out.
+
+Ask one yes/no question: "Add Playwright end-to-end tests? Plans then test UI
+changes in a real browser, and the autopilot's proof page gets
+screenshots." If yes, run at the repo root:
+
+- **Next.js, React + Node:** `npm init playwright@latest -- --quiet
+  --browser=chromium --lang=ts`. It writes `playwright.config.ts`, the
+  `.gitignore` entries and example tests. Delete them, wherever they landed
+  (usually `tests/`, where unit tests live, and `tests-examples/`): they
+  test playwright.dev, not the app. Write one of your own instead,
+  `e2e/smoke.spec.ts`, that opens the app through the `webServer` below:
+
+  ```ts
+  import { test, expect } from '@playwright/test'
+
+  test('home page loads', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('body')).toContainText(/\S/)
+  })
+  ```
+
+  If the init fails, `npm i -D @playwright/test && npx playwright install
+  chromium` and write the config yourself.
+- **Django:** `.venv/bin/pip install pytest-playwright pytest-django &&
+  .venv/bin/playwright install chromium && .venv/bin/pip freeze >
+  requirements.txt`. Tests go in `e2e/` and use pytest-django's
+  `live_server` fixture, which starts the server. Write a `pytest.ini` with
+  `DJANGO_SETTINGS_MODULE` pointing at the project's settings, and an
+  `e2e/conftest.py` that sets `os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] =
+  "true"`: Playwright's sync API runs an event loop, and Django refuses
+  database calls from inside one. Add `.pytest_cache/` to `.gitignore`.
+  Nothing generates an example, so write one, `e2e/test_example.py`:
+
+  ```python
+  def test_admin_login_page(live_server, page):
+      page.goto(f"{live_server.url}/admin/login/")
+      assert page.title().startswith("Log in")
+  ```
+
+  It opens the admin login page: tests run with `DEBUG` off, so a fresh
+  project's home page is a 404, but `startproject`'s URLs include the admin.
+  The proof page gets one screenshot per named test, of its last screen,
+  which pytest-playwright takes when the runner asks for it. That needs
+  pytest-playwright 0.10.0 or later, the first to name its shots in the
+  JUnit report. Check the version that landed.
+
+Then, for the Node stacks, edit `playwright.config.ts`:
+
+- `testDir: './e2e'` — the autopilot's `test_files` count `e2e/` as tests.
+- A `webServer` block that starts the app (`npm run dev`, or `npm run build
+  && npm run start` if dev is slow to compile), with its `url` and
+  `reuseExistingServer: false`, and `use.baseURL` set to that `url`, so
+  tests go to `/`. A reused server may be another checkout's,
+  so the tests would pass against code that isn't this branch's; a port
+  that's taken fails loudly instead.
+- Only the `chromium` project, so a run takes one browser.
+- `reporter: 'list'`. The generated `'html'` reporter opens its report when
+  a test fails and waits for Ctrl+C unless `CI` is set, so the autopilot's
+  red gate, whose test is meant to fail, would hang until its timeout.
+
+Check it works before recording it: `npx playwright install --dry-run`
+shows what's installed, and running the example test proves a browser
+launches and the server starts. If the launch fails on missing OS libraries, give the user
+`! sudo npx playwright install-deps`: bootstrap doesn't install system
+packages, the same boundary as the Node runtime. Read the version that actually
+landed (`npx playwright --version`, or `.venv/bin/pip show
+pytest-playwright`) for Step 5 and the final summary. Keep the example
+test until the first plan with UI replaces it. With no tests, Playwright
+exits 1 and pytest exits 5, and the autopilot's preflight, which runs E2E,
+refuses the repo. Don't make `E2E:` pass with no tests instead
+(`--pass-with-no-tests`): a wrong `testDir` would then pass too, without
+running anything.
+
 ## Step 5 — commands
 
 Derive `CLAUDE.md`'s Commands section automatically where possible instead
@@ -162,6 +241,11 @@ of asking again:
 - If `manage.py` exists (Django): Build = n/a (interpreted), Test =
   `.venv/bin/python manage.py test`, dev server = `.venv/bin/python
   manage.py runserver`.
+
+If Step 4b added Playwright, fill the `E2E:` line with the command and the
+verified version: `` - E2E: `npx playwright test` — Playwright <verified
+version>, Chromium ``, or `.venv/bin/pytest e2e` for Django. Otherwise delete the
+`E2E:` line.
 
 `CLAUDE.md` has one Test command, not a unit/integration split. If the
 project genuinely has two, name the one that must pass before a PR and
@@ -204,10 +288,12 @@ Edit:
   variable that gets filled in per piece of work, not a setup placeholder.
 - **`README.md`** — replace the title and opening framing with the real
   project name/purpose. Leave the pointers to `/sdlc` and the `sdlc` skill
-  as-is.
+  as-is. Delete the "Maintaining this skeleton itself" section: it is about
+  the skeleton, and points at `meta/`, which this project won't have.
 - **`REVIEW.md`** — fill "Excluded paths" with the stack's known
   generated/build dirs (Next.js → `.next/`, `node_modules/`; Django →
-  `.venv/`, `__pycache__/`, `staticfiles/`). Leave the placeholder and say
+  `.venv/`, `__pycache__/`, `staticfiles/`; with Playwright,
+  `test-results/`, `playwright-report/`). Leave the placeholder and say
   so in the summary if you can't confidently infer something.
 - **`.claude/hooks/production-gate.sh`** — update the deploy-command match
   if one was given in Step 7; otherwise leave as-is.
@@ -216,6 +302,64 @@ Edit:
   exists.
 - **`.claude/hooks/protected-paths.sh`** — fill `PROTECTED_PATTERNS` if
   named in Step 7; otherwise leave it empty (a valid, intentional state).
+- **`.claude/autopilot/config.json`** — the autopilot's settings. Ask
+  nothing; derive them:
+  - `setup`: the command that installs dependencies in a fresh worktree, from
+    the lockfile or manifest (`npm ci`; `python3 -m venv .venv &&
+    .venv/bin/pip install -r requirements.txt`). Leave it empty if there are
+    none. What it creates has to be in `.gitignore`. With Playwright, append
+    ` && npx playwright install chromium` (`.venv/bin/playwright install
+    chromium` for Django). It's quick when the browser is already cached,
+    and `npm ci` doesn't fetch browsers. Check `.gitignore` covers
+    `test-results/` and `playwright-report/`: the autopilot fails a run whose
+    tests leave files behind.
+  - `test_files` and `security_paths`: add a pattern if the stack keeps its
+    tests, or its request handling, where none of the present ones match
+    (Django → `*views.py`, `*forms.py`, `*settings.py`). `*` also matches `/`.
+  - Leave the limits and the rest as they are.
+
+Delete:
+- **The skeleton-only paths** — every path in `skeleton_only` in
+  `.claude/skeleton.json` (`git rm -r -q --ignore-unmatch <path>` for each).
+  They hold the skeleton's own process work and its `meta` skill, which a
+  project made from it has no use for. Leave `.claude/skeleton.json` itself,
+  unchanged: it records which skeleton version this project came from.
+  First run only, before `.claude/.bootstrapped` exists. On a re-run, skip
+  this: by then a path of that name, such as a `meta/` folder, may be the
+  project's own.
+
+## Step 8b — start the docs
+
+Copy `.claude/skills/document/templates/content-plan.md` to
+`docs/content-plan.md`, then fill in only what's true today — the `document`
+skill's rules apply from the first line.
+
+- **Inventory.** Look at the files that actually exist now (`git ls-files`
+  plus what the scaffold just wrote) and propose `include` (where the
+  project's own source lives) and `exclude` (generated or vendored paths
+  inside it, with a reason each). Confirm it in one question. Derive it from
+  the tree, not from what the stack usually looks like. If Step 2 was "not
+  sure yet", or nothing was scaffolded, leave the inventory's placeholders —
+  a re-run of `/bootstrap` fills them once there's a stack.
+- **Entry points** — the table, from the manifest the scaffold wrote, if any.
+- **`docs/architecture.md`** — only if a stack was scaffolded: copy
+  `.claude/skills/document/templates/architecture.md` and fill Purpose,
+  Parts and Entry points from Steps 1 and 6. Its `sources` line names the
+  entry points and top-level config it describes. Delete the sections that
+  have nothing to say yet, and mark its index row Done.
+- **No subsystem or module pages.** There's no code for them to describe
+  yet; Stage 4's docs step adds them as the code grows into them.
+
+Then run `python3 .claude/skills/document/doc-check.py`. Exit 0 is expected,
+or exit 2 saying the inventory isn't filled in when the stack was skipped.
+Fix anything else before committing.
+
+End `CLAUDE.md`'s Architecture bullets with the pointer line already there
+(`Details: docs/architecture.md ...`); keep the bullets to one line each, so
+the detail lives in one place.
+
+On a re-run with `docs/` already present, change only the inventory and the
+entry points, and only where the stack change moved them.
 
 ## What NOT to touch
 
@@ -237,13 +381,16 @@ content for these to seem thorough:
 ## Step 9 — write the marker, and open the setup PR
 
 1. Write `.claude/.bootstrapped` with the captured project name, stack,
-   verified versions, and today's date (plain text — a marker
+   verified versions (Playwright's too, if added), and today's date (plain text — a marker
    `session-start-check.sh` looks for, not a config file other tooling
    reads).
 2. Report a short summary *before* committing, so they can object while
    it's cheap: what was scaffolded/installed (with the verified actual
    versions), what was filled in, and what's still deferred (any
-   placeholder you couldn't infer).
+   placeholder you couldn't infer). If the repo already held the project's
+   code before this run — code the scaffold didn't write — say that
+   `/document-baseline` can document it. Never start it yourself: it's a
+   long, multi-session job, and it runs only when the user asks.
 3. **Put the setup on a branch and open a PR.** The default branch is
    PR-only — `default-branch-guard.sh` blocks a direct push, and setup is
    not an exception to the rule it exists to enforce.

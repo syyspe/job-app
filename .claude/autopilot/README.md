@@ -1,0 +1,311 @@
+# The autopilot
+
+`run.py` takes a stream from its committed brief to an open draft PR without a
+person in the loop. How to use it is in the repo's `README.md` and the
+`autopilot` skill; this file is for whoever changes it or wants to know why a
+run stopped.
+
+It builds any kind of change, not one repeated kind: the brief is the route,
+and its bounds are the run's bounds. What makes an unattended run reliable is
+the procedure around it: `/autopilot` first checks that the brief leaves
+nothing to ask, a fresh session checks the plan against the brief, and the
+build stops at every checkpoint for gates it can't argue with. When a run
+reaches something those checks don't allow, it stops and hands control back.
+So a well-bounded brief matters more than a familiar kind of task.
+
+It was called the software factory before, which is the name older commits
+and repos not yet synced with this one still use.
+
+```
+python3 .claude/autopilot/run.py 007-csv-export
+```
+
+- **In:** a committed `brief/<slug>.md`, always written with the user.
+- **Out:** a PR the user reviews and merges, or a stopped run that says which
+  gate or limit stopped it and how to continue. The autopilot never merges.
+- **In between:** no questions. An agent that can't go on returns `blocked`
+  with a reason, and the run stops. An agent that had to assume something
+  writes it in the plan's Assumptions section, which the PR body repeats.
+- The interactive process stays as it is. Both use the same stage files,
+  artifacts and commit rules, so a stream can move between them at any
+  commit: take over a stopped run by hand, or hand a planned stream over.
+
+## The runner decides, the agents work
+
+`run.py` is plain Python (standard library only; python3 is already a
+prerequisite). It picks the next stage, starts the agent, runs the gates and
+stops the run. No model decides whether a gate passed. A gate reads git, an
+exit code or the session log, never an agent's claim. The exception is
+judgement (is the plan sound, does the diff match it), which goes to a
+separate agent with fresh context.
+
+The state stays where it is today, in the commits on the branch. Running the
+same command again continues from the last commit that passed its gates. The
+run directory is a log, never state. One consequence: a passed plan check
+isn't recorded anywhere, so it runs again until code has landed on the plan.
+Verify and review run again on every run for the same reason.
+
+## Gates inside a stage: stop, check, resume
+
+A session ends its turn at each checkpoint. The runner checks, then resumes
+the *same* session with the result (`claude -p --resume <id>`): "gate passed,
+go to green", or "gate failed: <output>, fix it". The agent keeps its
+context, and it can't get past a gate by ignoring it.
+
+This is preferred over hooks for ordering rules such as red-before-code. A
+hook on Edit/Write misses files written through Bash, and can't tell an
+allowed stub from an implementation. Checking the commit catches both.
+Existing hooks keep running as guardrails.
+
+## Stages and gates
+
+| Stage | Agent | Gates, checked by the runner |
+|---|---|---|
+| Preflight | none | Repo bootstrapped; brief committed, with no template placeholders; worktree clean; setup command works; test command set and green, with E2E if set (red, when the build continues after a `Red:` commit), lint passes too, and neither leaves files behind; `claude` and `gh` authenticated; the stream has no open or merged PR; origin would take a push of the branch; no other run on this slug |
+| Plan | `autopilot-plan` | Plan committed and the only file changed; required sections present, no placeholders; the Work order's steps are numbered 1, 2, 3 and each says `test:`; the Proof section says None, or each entry gives a command or an `e2e` test in backticks or says None, and an `e2e` test has an E2E command to run it; no overlap with another stream's Affected files, unless the brief's Related streams names that stream |
+| Plan check | `autopilot-plan-check` (fresh, read-only) | Verdict PASS. It stands in for the user approving `ExitPlanMode`: does the plan cover each item of the brief's "What done looks like", and can it be built from the file alone |
+| Build: red, per step | `autopilot-build` | One new commit, subject `Red:`; it touches tests, by `test_files` in `config.json` (plus stubs, which are listed in the log); **the runner runs the tests and they fail** |
+| Build: green, per step | same session | Code committed, tree clean; **the runner runs the tests and they pass** (Test, then E2E if `CLAUDE.md` has it); lint passes; test files unchanged since `Red:`, or the commit message says why in a `Test-change:` line |
+| Build: every checkpoint | same session | Required skills were loaded; each commit has the step's `Step:` line; the plan's Work order and Proof section and `CLAUDE.md`'s Test, Lint and E2E commands are unchanged |
+| Sync | none | Before verify and again before the docs, if the default branch has moved: the branch is rebased onto it, or merged with it once it has been pushed; then setup, tests and lint pass again |
+| Proof | none | `proof.py` runs each command of the plan's Proof section with `sh -c` in the worktree, 5 minutes at most, and writes stdout, stderr and exit codes to `proof.html`. For its `e2e` entries it runs `CLAUDE.md`'s E2E command once, asking each test runner for a report without changing the command: Playwright's JSON reporter (`PW_TEST_REPORTER`), whose image attachments of each named test go on the page, or, for pytest-playwright 0.10.0 or later (`pytest_proof.py`), a screenshot of each test's last screen and a JUnit report naming it (`PYTEST_ADDOPTS`). When those tests pass, `before.py` runs them again in a temporary worktree at the branch's merge-base with the default branch, with the branch's test files (by `test_files`) on top, the ones it deletes removed, and `setup` run first, and pairs the shots by screen name ("last screen" for pytest): before and after, side by side, or "new" for a screen the old code didn't reach. A test failing there is expected and gates nothing. `"before_after": false` in `config.json` turns this off; it doubles the E2E time of each proof. Every command exits 0 and prints something, since a silent one shows the reader nothing; every named test passes and attached a screenshot. Then the worktree is put back as committed |
+| Verify | `verifier` (fresh; also the interactive one) | Verdict PASS or PASS WITH CONCERNS, whose concerns are logged for the PR; it changed nothing. The runner's own test run on that commit is the build's last gate, or preflight's |
+| Review | `autopilot-review` (fresh) | No Important findings left; it changed nothing; it loaded the `review` skill, and `security-review` too when the branch touches `security_paths` in `config.json` |
+| Rework | the build session | A new commit, not a `Red:` one, with the `Step:` line of a built step; the plan's or the code's; the green gates |
+| Docs | `autopilot-docs` | Committed; only `docs/` changed; `doc-check.py` clean; tests and lint pass. No agent starts when `doc-check.py` is clean and the plan's Docs section says None, or when it can't run, which the PR then says |
+| Ship | none | The runner pushes and opens a draft PR |
+
+Lint is checked with each step's code and skills at every checkpoint, not at
+the end of the build: a skill loaded after the code is written is no use. A step that names no test
+has only the green checkpoint.
+
+On every stage: no commit touches `.claude/`, `.github/`, `REVIEW.md` or the
+brief, so an agent can't loosen its own gates. A brief that needs those files is not
+autopilot work.
+
+**A failed gate** goes back to the same session with its output, up to
+`gate_retries` times per gate, then the run stops. After a fix all the stage's
+gates run again. The plan check counts as the plan's last gate: its findings go
+to the plan session, and a fresh session checks again. An overlap stops the run
+at once, because which stream goes first is the user's call. A proof, verify or review
+failure goes back to the build session instead, and all three then run again,
+verify and review from fresh sessions, up to `rework_rounds` times in all. The
+proof goes first because it costs no agent, and a failure skips the judging
+after it in that round. A build agent that can show a finding to be wrong
+reports `blocked`, and the user decides.
+
+**Continuing a build** reads the position off the commits. Each names its
+Work order step in a `Step: <n>` line, also in an interactive build
+(`3-build.md`), so one begun by hand can be handed over. Commits that don't
+follow the steps, such as code with no `Red:` before it, stop the run before
+an agent starts. Between runs the user may edit the plan, but not renumber
+steps that are built.
+
+**The sync comes before the judging**, as in an interactive Ship, so what is
+verified, reviewed and documented is what will merge. The second one only
+covers what merged meanwhile: its result is tested, not judged again. A
+conflict, or tests that fail on the combined code, stops the run with the
+branch as it was, and the user rebases by hand. A pushed branch is merged into
+instead, because rebasing it would need a forced push.
+
+**After the PR** the autopilot is done with a stream: a run on one whose PR is
+open or merged stops at once. If only opening the PR failed, the next run
+verifies and reviews again, then opens it.
+
+**Relevant skills** are checked from the session log: a `Skill` call for that
+name must appear. `simple-code` is always required in build; `error-handling`
+when the plan lists failure cases; `logging` when the plan has a Logging
+contract; `frontend-design` when it has a
+UI line. One that the session doesn't list, such as a plugin that isn't
+installed, isn't asked for. This proves a skill was loaded, not that it was followed. Review
+checks that.
+
+**A review is one sample.** In the live trial a reviewer found a crash on an
+over-long file name as the rounds ran out, and the next two runs passed the
+branch with the crash still in it. So a stop at `rework_rounds` says to settle
+the findings before running again, and a pass doesn't replace reading the PR.
+
+**What gates can't tell:** whether a red test failed on its assertion rather
+than on an import error, in any language. `verifier` already judges that from
+the `Red:` commit's message. Nor whether the agent weakened what the test
+command runs, a script in `package.json` for example: the gate sees only the
+command's line in `CLAUDE.md`. And tests that share a file with the code, as
+Rust's unit tests do, can't be told from it, so they need files of their own.
+
+## Limits
+
+Set in `.claude/autopilot/config.json`, per stage and for the whole run:
+
+| Limit | How it is enforced |
+|---|---|
+| Turns | `--max-turns`, plus the runner's own count across resumes |
+| Money (USD) | `--max-budget-usd`, plus the runner's running total |
+| Tokens | The runner counts as the stream arrives and interrupts the session |
+| Wall-clock minutes | The runner interrupts the session |
+| Gate retries, rework rounds | The runner |
+
+- Turn, money and token caps are checked between turns, so a session can
+  overshoot by one turn. A subagent's output is undercounted until the call
+  ends (fact 1), so the token cap can trip a little later than that.
+- A stage's limits cover all its sessions together, so a second verify gets
+  what the first one left. Minutes count time inside sessions only, not gates.
+- The token limit counts input, cache writes and output. Cache reads are
+  logged but not counted: they are most of the volume and little of the cost.
+- On a subscription the USD figure is list price, not money charged. It still
+  works as a cap. The real limit there is the usage window, which the stream
+  reports as `rate_limit_event`: the run stops cleanly when it is reached.
+- A session cut off mid-step leaves a dirty tree. The runner saves it as
+  `set-aside.patch` in the run directory and resets the worktree to the last
+  commit. Commits that touched files the stage may not change go the same way,
+  or the next run would take them for approved.
+
+**Where the defaults come from.** Three briefs for a command-line tool of
+about 50 lines of Python, run on 2026-12-14, and two with proof on
+2026-12-15, the second on a Vite React page with Playwright. Its first run
+stopped in the build on a step whose test couldn't fail; the plan rules
+that let it through are fixed, and the run is in its totals. Figures are totals over all of a
+stream's runs, at list price:
+
+| Brief | Model | Steps | Rework rounds | Turns | Tokens | Minutes | USD |
+|---|---|---|---|---|---|---|---|
+| Tags, filtering by tag | Sonnet | 5 | 0 | 50 | 142,679 | 3 | 0.81 |
+| CSV import | Sonnet | 6 | 1 | 72 | 214,943 | 5 | 1.24 |
+| HTTP server | Opus 5.5 | 10 | 1 | 81 | 543,121 | 19 | 6.24 |
+| Search, with proof | Sonnet | 5 | 0 | 46 | 171,539 | 2 | 0.89 |
+| React counter, e2e proof | Sonnet | 3 | 0 | 77 | 212,192 | 5 | 1.21 |
+
+The stage limits are five times or more what the Opus stream used in that
+stage, and three times for the plan check, since a real codebase takes more
+reading. No gate
+failed more than once and no branch needed a second rework round, so both
+counts stay at 2: one to spare. None of the three ran the security review,
+so its cost isn't in these figures. The HTTP server should have: its file,
+`server.py`, matched nothing in `security_paths`, which is why `*server*` and
+its neighbours are in the list now. A name is all that list sees, so a project
+whose boundaries have other names has to add them.
+
+## Logs
+
+`.autopilot/runs/<slug>/<timestamp>/`, gitignored, in the main checkout:
+
+| File | Holds |
+|---|---|
+| `NN-<stage>.stream.jsonl` | Everything the CLI emitted, unedited: each message, tool call, tool result, hook event |
+| `NN-<stage>.prompt.md` | The exact prompts the runner sent, including gate feedback |
+| `turns.jsonl` | One line per turn: stage, step, model, tools called, tokens by type, cost |
+| `gates.jsonl` | One line per gate: command, exit code, output tail, pass or fail |
+| `run.md` | Readable summary: how it ended, totals per stage, timeline. Written for a stopped run too |
+| `pr.md` | The PR's body |
+| `proof.html` | The proof page: each Proof entry with the brief's item, the command, its output and exit code, or the e2e test and its screenshots, inlined, each beside its shot on the code the branch started from. One file, nothing outside it. The latest is copied to `.autopilot/proof/<slug>.html`, where `proof.py <slug>` run by hand writes too |
+
+The PR body carries the summary table, and the proof as a line per entry
+with where the page is. The raw logs, and the page, stay local: they hold
+file contents and command output, so they may contain secrets.
+
+**One gap against "exactly as it happened":** the CLI sends thinking blocks
+with their text empty, so the log shows that a turn had thinking and how many
+tokens it took, not what it said.
+
+## Isolation and permissions
+
+- Each run works in its own git worktree, named as the `worktree` skill does.
+  The runner and its config are read from the checkout the user started it in,
+  not from the worktree the agents can edit. A branch checked out elsewhere
+  stops the run: the user switches that checkout away first.
+- A fresh worktree has no installed dependencies. `setup` in `config.json` (for
+  example `npm ci`) runs there at the start of every run, and in the
+  temporary worktree the proof takes its before shots in.
+- Agents run with `--permission-mode auto --permission-prompts none`: routine
+  work goes through, risky actions are refused instead of asked about.
+  `git push` and `gh` are denied to agents; only the runner uses them. Those
+  rules match how a command starts (fact 13), so the sessions' environment
+  also rewrites origin's address for pushes to one that doesn't exist, which
+  catches `git -C . push` and `sh -c "git push"` too. Still open: `gh` run
+  through `sh -c`, and a remote that has its own `pushurl`.
+- `--strict-mcp-config`, so the user's personal connectors aren't in reach.
+- A worktree is not a sandbox. Agents run the project's code with the user's
+  account and network. Running in a container is the stronger option, listed
+  under "Later".
+
+## Checked against the CLI
+
+Tried on Claude Code 2.1.346 with Haiku, 2026-12-14. Streams can rely on
+these; the first four are traps.
+
+1. **`output_tokens` on `assistant` events is a partial count** (22 summed,
+   against 855 billed). The real count per turn is in the `message_delta`
+   events (`--include-partial-messages`), which cover the main session only,
+   or in the transcript under `~/.claude/projects/`, whose per-message counts
+   summed exactly to the billed total. One message can span several events:
+   count each message id once.
+2. **After `--resume`, `total_cost_usd` and `modelUsage` are cumulative** for
+   the session, while `usage` is for that call. Adding up costs across
+   resumes double-counts.
+3. **An agent with a `tools:` list ignores `--json-schema`** unless the list
+   includes `StructuredOutput`. There is no error; the result is just missing.
+4. **`skills:` in an agent's frontmatter didn't preload the skill** when the
+   agent ran through `--agent`. The prompt has to tell it to load the skill,
+   which also produces the log entry the skills gate needs.
+5. `--max-turns` works but isn't in `--help`, so it could change. The result
+   is `error_max_turns`; for money it is `error_max_budget_usd`.
+6. SIGINT ends a session with a proper result event, cost included.
+7. `AskUserQuestion` doesn't exist in `-p` mode, so agents can't ask.
+8. No price table is needed for cost per turn, only ratios, scaled to the
+   session's `costUSD`: input 1, 5-minute cache write 1.25, 1-hour cache write
+   2, output 5. Cache read differs per model: 0.1, but 0.05 on Opus 5.5 and
+   Sonnet 5.5, and 0.025 on Fable 5.1 and 5.2. Checked to the last digit for
+   Haiku 5.5 and Sonnet 5.5; the Opus and Fable ratios are from the price list.
+   Haiku 5.5 costs more per token above a 100K prompt, which the ratios don't
+   model: its turns then share the cost unevenly, but the total holds.
+9. `CLAUDE.md` loads with `--agent`, but never from a session scratchpad
+   folder. Run live tests elsewhere.
+
+10. `--max-budget-usd` and `--max-turns` count from zero on every call, a
+    resume included. Each call has to be given what is left.
+11. `model_usage_since_last_result` in the result event is the usage of that
+    call alone, resumes and subagents included, so nothing has to be
+    subtracted (fact 2).
+12. `CLAUDE.md` and project hooks load in a worktree the user has never opened.
+13. Denied tools are denied inside subagents too. But `Bash(git status *)`
+    blocked `git status` and `git status --short`, and not `git -C . status`,
+    `git --no-pager status` or `sh -c "git status"`.
+14. A message cut off by an interrupt is billed, but the transcript lacks it or
+    has a partial count. `turns.jsonl` gets a line without a message id for
+    the difference, so the costs add up.
+15. `num_turns` in the result event isn't the number of model turns (7 for 5).
+    The runner counts messages.
+16. `--json-schema` works across `--resume`: each call returns its own
+    `structured_output` in the result event.
+17. A plan agent told to load skills with the Skill tool read their files with
+    `cat` instead. A prompt that has to satisfy the skills gate must name the
+    skill and the tool, and the gate will need its retry.
+
+18. A loaded skill shows as a `user` event with `tool_use_result`
+    `{"success": true, "commandName": <name>}`; a failed call has a string
+    there. The `init` event lists the session's skills, a plugin's as
+    `plugin:skill`. It doesn't list every built-in one: `security-review` is
+    missing there and loads all the same. So the review's skills are required
+    outright, not only when listed.
+19. Transcripts hold U+2028 unescaped inside strings, which JSON allows.
+    Python's `splitlines()` splits there, so `jsonl.py` reads the logs.
+
+## Decisions
+
+1. Agents run in `auto` permission mode in a worktree, not in a container.
+2. The plan check is always on, since no person approves the plan. It costs
+   one extra session per run.
+3. The runner opens the PR, as a draft, and never merges.
+4. A `blocked` agent stops the run. The user fixes the brief or the plan.
+
+## Not built
+
+- Running in a container, with network limits.
+- A queue: work through all not-started briefs, or several at once, under a
+  shared daily budget.
+- Waiting out a usage window and continuing on its own.
+- Following up after the PR opens: CI failures, review comments, conflicts.
+- A notification when a run ends.
+- A different model or effort per stage. The config allows it; the default
+  stays one model, per `session-economy.md`.
+- Comparing runs over time: cost per stream, which gates fail most.
+- Agents drafting briefs.

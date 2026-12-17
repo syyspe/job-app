@@ -7,12 +7,16 @@
 ## Commands
 
 - Build: `npm run build` (runs `tsc -b` then `vite build`)
-- Test: `npm test` — this is the gate that must pass before a PR. End-to-end
-  tests are separate: `npm run test:e2e` (Playwright, boots the dev server
-  itself). `npm run test:e2e:prod` runs the same specs against `npm start`
-  (the production build) instead.
+- Test: `npm test -- --maxWorkers=2` (two workers: see "Things Claude gets
+  wrong here" on WSL's ephemeral ports)
 - Lint: `npm run lint` (oxlint)
 - Format: none configured — oxlint covers lint only. Match surrounding style.
+- E2E: `npx playwright test` — Playwright 1.62.1 (boots the dev server
+  itself; same as `npm run test:e2e`). `npm run test:e2e:prod` runs the same
+  specs against `npm start` (the production build) instead.
+
+Test is the gate before a PR. E2E is slower and starts its own server; the
+verifier, Stage 4 and the autopilot run it after Test when it's set.
 - Dev server: `npm run dev` (http://localhost:5173). This only starts the
   frontend — the API proxies `/api` to `http://localhost:3001`, so also run
   `npm run dev:server` in a second terminal or requests fail with
@@ -159,7 +163,10 @@ with no `failed` line. Playwright: `N passed`.
   generated — never edit by hand, never commit.
 
 `docs/architecture.md` has the file-by-file detail — what each module is for
-and what already exists — to read on demand rather than every session. These
+and what already exists — to read on demand rather than every session.
+`docs/` isn't under the `document` skill yet: there is no
+`docs/content-plan.md` until `/document-baseline` runs, so `doc-check.py`
+stops at its absence, and Stage 4's docs step updates `docs/` by hand. These
 are the invariants a directory listing won't tell you:
 
 - **`app.ts`'s mount order is the security model.** `auth router →

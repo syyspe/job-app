@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Stands in for the real gh in tests.
+#
+# FAKE_GH_LOGGED_OUT  set: not logged in.
+# FAKE_GH_PRS         what `gh pr list` prints, [] if unset.
+# FAKE_GH_REFUSES     set: `gh pr create` fails.
+#
+# `gh pr create` leaves its arguments in FAKE_DIR/pr, one per line.
+case "$1 $2" in
+  "auth status") [ -z "${FAKE_GH_LOGGED_OUT:-}" ] ;;
+  "pr list") echo "${FAKE_GH_PRS:-[]}" ;;
+  "pr create")
+    if [ -n "${FAKE_GH_REFUSES:-}" ]; then echo "fake gh: no" >&2 && exit 1; fi
+    printf '%s\n' "$@" >"$FAKE_DIR/pr"
+    echo "https://gh.test/1"
+    ;;
+  *) exit 2 ;;
+esac
