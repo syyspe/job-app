@@ -16,7 +16,8 @@ set -uo pipefail
 HOOK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/session-start-check.sh"
 
 repo=$(mktemp -d)
-trap 'rm -rf "$repo"' EXIT
+skeleton=$(mktemp -d)
+trap 'rm -rf "$repo" "$skeleton"' EXIT
 
 commit() {
   git -C "$repo" add -A
@@ -41,7 +42,7 @@ check() {
     'import json, sys
 print(json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"])')
 
-  if printf '%s' "$context" | grep -qF -- "$expected"; then
+  if [[ "$context" == *"$expected"* ]]; then
     pass=$((pass + 1))
   else
     fail=$((fail + 1))
@@ -79,6 +80,95 @@ check 'Stage 4 (Ship)'
 
 git -C "$repo" checkout -q master
 check 'on the default branch'
+check 'Not started:
+  none'
+
+# Stream states on the default branch, via streams.sh: one done, one in
+# progress, one waiting. The test repo has no origin, so streams.sh falls
+# back to the local master.
+mkdir -p "$repo/.claude/skills/sdlc" "$repo/brief" "$repo/plans"
+cp "$(dirname "$HOOK")/../skills/sdlc/streams.sh" "$repo/.claude/skills/sdlc/"
+echo brief >"$repo/brief/001-done.md"
+echo plan >"$repo/plans/001-done.plan.md"
+echo brief >"$repo/brief/002-active.md"
+echo brief >"$repo/brief/003-waiting.md"
+commit "merged stream and backlog"
+git -C "$repo" branch 001-done  # a squash-merged branch nobody deleted
+git -C "$repo" checkout -q -b 002-active
+check 'Stage 2 (Plan) — brief committed, no plan yet.'
+echo plan >"$repo/plans/002-active.plan.md"
+commit plan
+echo test >"$repo/active.test.txt"
+commit 'Red: active step 1'  # a test past the plan, its code not yet
+git -C "$repo" checkout -q master
+
+check 'Not started:
+  003-waiting
+In progress:
+  002-active — Stage 3 (Build) (002-active)'
+check 'start a not-started brief'
+if [[ "$context" == *001-done* ]]; then
+  fail=$((fail + 1))
+  printf 'FAIL: done stream 001-done listed:\n%s\n' "$context"
+else
+  pass=$((pass + 1))
+fi
+
+git -C "$repo" checkout -q -b backlog-ideas
+check 'a backlog branch'
+
+git -C "$repo" checkout -q -b docs-audit-2026-01-01
+check 'a documentation branch'
+
+git -C "$repo" checkout -q -b docs-baseline
+check 'run /document-baseline again'
+
+# The skeleton itself: origin names the repo skeleton.json gives as its
+# source, so the hook points at the meta skill, never at bootstrap. A copy
+# made from the template has a remote of its own and still gets bootstrap.
+repo=$skeleton
+git -C "$repo" init -q -b master
+mkdir -p "$repo/.claude" "$repo/meta/brief" "$repo/meta/plans"
+echo '{"source": "https://github.com/syyspe/ai-sdlc-skeleton-personal"}' \
+  >"$repo/.claude/skeleton.json"
+commit init
+git -C "$repo" remote add origin \
+  https://github.com/syyspe/ai-sdlc-skeleton-personal.git
+check 'This is the ai-sdlc-skeleton itself'
+if [[ "$context" == *'unconfigured clone'* ]]; then
+  fail=$((fail + 1))
+  printf 'FAIL: pushed the skeleton into bootstrap:\n%s\n' "$context"
+else
+  pass=$((pass + 1))
+fi
+
+git -C "$repo" remote set-url origin \
+  git@github.com:syyspe/ai-sdlc-skeleton-personal.git
+git -C "$repo" checkout -q -b meta-demo
+check '[ ] meta/brief/demo.md'
+echo brief >"$repo/meta/brief/demo.md"
+commit brief
+check '[x] meta/brief/demo.md'
+check '[ ] meta/plans/demo.plan.md'
+
+git -C "$repo" checkout -q master
+git -C "$repo" remote set-url origin https://github.com/someone/new-project.git
+check 'unconfigured clone'
+
+# A tree copied into a fresh git init has no commits, and no branch to read
+# yet: still bootstrap.
+repo=$skeleton/fresh
+git init -q "$repo"
+mkdir -p "$repo/.claude"
+check 'unconfigured clone'
+
+# The autopilot's own agents get no instructions from here.
+if [ -z "$(AUTOPILOT_RUN=1 CLAUDE_PROJECT_DIR="$repo" bash "$HOOK")" ]; then
+  pass=$((pass + 1))
+else
+  fail=$((fail + 1))
+  printf 'FAIL: spoke up in an autopilot run\n'
+fi
 
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

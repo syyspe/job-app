@@ -59,3 +59,8 @@ playwright-report/
 blob-report/
 playwright/.cache/
 
+# Autopilot run logs. They hold file contents and command output.
+.autopilot/
+# Run logs from before the autopilot was renamed from the software factory.
+# Kept so a repo that syncs the rename doesn't stop ignoring its old logs.
+.factory/

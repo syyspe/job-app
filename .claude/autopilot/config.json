@@ -1,5 +1,5 @@
 {
-  "setup": "",
+  "setup": "npm ci && npx playwright install chromium",
   "gate_retries": 2,
   "rework_rounds": 2,
   "before_after": true,
@@ -14,7 +14,8 @@
     "*server*", "*handler*", "*webhook*", "*import*", "*pars*",
     "api/*", "*/api/*", "*.sql",
     "*package.json", "*requirements*.txt", "*pyproject.toml", "*go.mod", "*Cargo.toml", "*Gemfile", "*pom.xml", "*build.gradle*", "*.csproj",
-    "*Dockerfile*"
+    "*Dockerfile*",
+    "mcp/*", "agent/*"
   ],
   "run": {"turns": 400, "usd": 25, "tokens": 2500000, "minutes": 180},
   "stages": {
