@@ -7,7 +7,8 @@
 ## Commands
 
 - Build: `npm run build` (runs `tsc -b` then `vite build`)
-- Test: `npm test`
+- Test: `npm test -- --maxWorkers=2` (two workers: see "Things Claude gets
+  wrong here" on WSL's ephemeral ports)
 - Lint: `npm run lint` (oxlint)
 - Format: none configured — oxlint covers lint only. Match surrounding style.
 - E2E: `npx playwright test` — Playwright 1.62.1 (boots the dev server
