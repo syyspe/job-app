@@ -28,6 +28,8 @@ def row(update, change, own):
         return "skip", path, "the marker: finish writes it"
     if under(path, update.skip):
         return "skip", path, "skeleton-only"
+    if under(path, update.declined):
+        return "skip", path, "the project declined it"
     local = local_blob(path)
     if under(path, update.owned):
         return owned_row(status, path, local)
@@ -70,14 +72,14 @@ def deleted_row(update, path, local, own):
 
 def differences(update):
     """(missing|differs, path) for each skeleton file at the target that the
-    project hasn't claimed and doesn't have as shipped."""
+    project hasn't claimed or declined and doesn't have as shipped."""
     shipped = {}
     for line in git("ls-tree", "-r", update.target).splitlines():
         meta, path = line.split("\t", 1)
         shipped[path] = meta.split()[2]
     rows = []
     for path in sorted(shipped):
-        if path == MARKER or under(path, update.skip + update.owned):
+        if path == MARKER or under(path, update.skip + update.owned + update.declined):
             continue
         local = local_blob(path)
         if local != shipped[path]:

@@ -77,11 +77,13 @@ def under(path, prefixes):
 @dataclass
 class Update:
     """From the local version to a target: the two tags, the skeleton-only
-    paths and the project-owned ones, each from both markers."""
+    paths and the project-owned ones, each from both markers, and the paths
+    the project declined, from its own."""
     base: str
     target: str
     skip: list
     owned: list
+    declined: list
 
 
 def span(version):
@@ -94,6 +96,7 @@ def span(version):
         target=tag(version),
         skip=marker["skeleton_only"] + theirs["skeleton_only"],
         owned=marker.get("project_owned", []) + theirs.get("project_owned", []),
+        declined=marker.get("declined", []),
     )
 
 

@@ -192,6 +192,32 @@ claim edited.sh && claim tweaked-gone.sh
 expect "check: nothing left" "$(run check 1.0.0)" "Matches skeleton 1.0.0."
 git checkout -q .claude/skeleton.json
 
+# --- declined: paths the project chose not to take
+decline() {
+  python3 -c 'import json,sys; p=".claude/skeleton.json"; m=json.load(open(p))
+m.setdefault("declined", []).extend(sys.argv[1:]); json.dump(m, open(p, "w"), indent=2)' "$@"
+}
+decline edited.sh gone.sh clash.sh && git commit -q -am "decline three"
+out=$(run plan 1.1.0)
+expect "declined: plan skips a changed file" "$out" "skip: edited.sh (the project declined it)"
+expect "declined: plan skips a deleted file" "$out" "skip: gone.sh (the project declined it)"
+rm gone.sh
+out=$(run check 1.0.0)
+lacks "declined: check passes over one that differs" "$out" "differs: edited.sh"
+lacks "declined: check passes over one that is missing" "$out" "missing: gone.sh"
+git checkout -q gone.sh
+run apply 1.1.0 >/dev/null
+git rm -q used.sh tweaked-gone.sh
+out=$(run finish 1.1.0); code=$?
+expect "declined: finish done" "$code" "0"
+expect "declined: finish writes the version" "$(cat .claude/skeleton.json)" '"version": "1.1.0"'
+expect "declined: finish keeps the list" "$(cat .claude/skeleton.json)" '"declined": [
+    "edited.sh",
+    "gone.sh",
+    "clash.sh"
+  ]'
+git reset -q --hard HEAD~1
+
 # --- finish
 run apply 1.1.0 >/dev/null
 out=$(run finish 1.1.0); code=$?

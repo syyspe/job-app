@@ -19,7 +19,7 @@ python3 .claude/skills/skeleton-update/update.py <command> [version]
 | `status` | Fetches the skeleton's tags, and prints this repo's version, the newest one, and the changelog entries in between |
 | `plan <v>` | Each file the skeleton changed between here and `<v>`, with what `apply` would do to it and why. Changes nothing |
 | `apply <v>` | Does it, staged, and lists what is left to ask about |
-| `check <v>` | Each skeleton file at `<v>` that the project neither has exactly as shipped nor claims |
+| `check <v>` | Each skeleton file at `<v>` that the project neither has exactly as shipped nor claims nor declined |
 | `finish <v>` | Writes `<v>` into the marker, but only once `check <v>` lists nothing |
 
 The skeleton's tags are fetched as `refs/skeleton/v*`, so they never mix with
@@ -30,11 +30,15 @@ tags. It never comes from the changelog.
 
 | Class | When | `apply` |
 |---|---|---|
-| skip | skeleton-only (`skeleton_only`), or the marker itself | nothing |
+| skip | skeleton-only (`skeleton_only`), declined by the project (`declined`), or the marker itself | nothing |
 | merge | the project owns it (`project_owned`) | a three-way merge of the project's file with the skeleton's change. A clean merge is written. A conflict is an ask |
 | copy | the project has it as the old version shipped it, or doesn't have it | takes the skeleton's |
 | delete | the skeleton deleted it and the project's copy is as shipped, and none of the project's own files names it | deletes it |
 | ask | anything else: the project changed a file the skeleton changed or deleted, has its own file where the skeleton adds one, still names a file the skeleton deletes, or has a file in a folder the skeleton removes | nothing |
+
+`declined` lists files the project chose not to take from the skeleton. The
+onboard (`/skeleton:onboard`, for a repo that had code before it took the
+skeleton) writes it; a project made from the template has none.
 
 ## The flow
 
