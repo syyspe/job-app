@@ -854,7 +854,8 @@ In job-app, `docs/` predates this process and has no content plan yet, so
 | `.claude/hooks/` | 3, 4 | Deterministic guardrails and approval gates |
 | `.claude/agents/` | 2–4 | Subagents for repeated tasks (verification, docs audit), and the autopilot's agents |
 | `.claude/settings.json` | all | Wires hooks into tool events |
-| `.claude/skeleton.json` | — | Which skeleton version this repo came from, and where that skeleton lives |
+| `.claude/skeleton.json` | — | Which skeleton version this repo came from, where that skeleton lives, and which of its files the project owns |
+| `.claude/skills/skeleton-update/` | — | `/skeleton-update` — takes the repo to a newer skeleton version, one PR per update |
 | `REVIEW.md` | 4. Ship | PR review policy — read by the CI workflow and by local `/review`, not by the built-in `/code-review` |
 | `.github/workflows/claude-review.yml` | 4. Ship | Optional CI that runs `REVIEW.md`'s passes on every PR |
 

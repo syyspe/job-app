@@ -322,8 +322,11 @@ Delete:
 - **The skeleton-only paths** — every path in `skeleton_only` in
   `.claude/skeleton.json` (`git rm -r -q --ignore-unmatch <path>` for each).
   They hold the skeleton's own process work and its `meta` skill, which a
-  project made from it has no use for. Leave `.claude/skeleton.json` itself,
-  unchanged: it records which skeleton version this project came from.
+  project made from it has no use for. Leave `.claude/skeleton.json` itself:
+  it records which skeleton version this project came from. Change it in one
+  way only. If this run edited a skeleton file that isn't on its
+  `project_owned` list, such as a hook a scaffold's linter needed, add the
+  path. An update then merges into that file instead of asking about it.
   First run only, before `.claude/.bootstrapped` exists. On a re-run, skip
   this: by then a path of that name, such as a `meta/` folder, may be the
   project's own.
