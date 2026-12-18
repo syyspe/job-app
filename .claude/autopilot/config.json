@@ -1,5 +1,8 @@
 {
   "setup": "npm ci && npx playwright install chromium",
+  "sandbox": true,
+  "network": ["registry.npmjs.org", "cdn.playwright.dev", "playwright.download.prss.microsoft.com"],
+  "writable": ["~/.npm", "~/.cache/ms-playwright"],
   "gate_retries": 2,
   "rework_rounds": 2,
   "before_after": true,
