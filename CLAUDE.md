@@ -73,12 +73,12 @@ with no `failed` line. Playwright: `N passed`.
 
 - Language/runtime: TypeScript 6.0.3 on Node 24.20.0 LTS (pinned in `.nvmrc`
   and `package.json`'s `engines.node`). ESM only — `"type": "module"`.
-- Framework: React 19.2.8 + React DOM 19.2.8, built by Vite 8.2.2.
-- Testing: Vitest 4.1.11 with Testing Library (jsdom) for unit/component
+- Framework: React 19.2.8 + React DOM 19.2.8, built by Vite 8.4.4.
+- Testing: Vitest 4.1.12 with Testing Library (jsdom) for unit/component
   tests, Playwright 1.62.1 for end-to-end.
 - Dependency policy: no new dependencies without approval. Approved so far
-  beyond the framework set: `@modelcontextprotocol/sdk` 1.30.0 and `zod`
-  4.6.5, both for `mcp/` and `agent/`; `imapflow` 2.12.1 and `mailparser`
+  beyond the framework set: `@modelcontextprotocol/sdk` 1.32.3 and `zod`
+  4.6.7, both for `mcp/` and `agent/`; `imapflow` 2.12.1 and `mailparser`
   3.14.5 (with `@types/mailparser` 3.9.0), for `agent/runner/` only;
   `@anthropic-ai/sdk` 1.14.0, for `agent/runner/` only.
 - Unit tests live beside the code they test as `src/**/*.test.tsx?`,
