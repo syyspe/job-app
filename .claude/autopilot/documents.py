@@ -1,6 +1,9 @@
 """Reads briefs and plans: sections, placeholders, steps and paths."""
 
 import re
+import textwrap
+
+DESCRIPTION = 71  # characters, the … of a cut one included
 
 
 def sections(text):
@@ -32,6 +35,14 @@ def placeholders(text, template):
 def work_steps(plan):
     """The numbered steps of the Work order."""
     return numbered(sections(plan).get("Work order", ""))
+
+
+def description(step):
+    """What a Work order step is about, in short: how it begins, up to the
+    first stop of any kind."""
+    text = re.sub(r"^\d+\. ", "", step).replace("**", "")
+    begins = re.split(r"[:.](?=\s|$)|\s[—–-]\s", text)[0]
+    return textwrap.shorten(begins, DESCRIPTION, placeholder="…")
 
 
 def numbered(text):

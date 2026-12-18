@@ -6,7 +6,7 @@ step without one takes just the latter. Every commit names its step.
 
 from dataclasses import dataclass
 
-from documents import needs_test
+from documents import description, needs_test
 from shell import Stopped
 
 
@@ -19,9 +19,19 @@ class Task:
     # on the finished build
     kind: str
     text: str  # the step's, or what has to be fixed
+    total: int = None  # how many steps there are, None for rework
+
+    @property
+    def label(self):
+        """For the user: what is being done, and how far the build is."""
+        if not self.step:
+            return f"fixing what was found ({self.kind})"
+        part = {"red": ", test", "green": ", code", "plain": ""}[self.kind]
+        return f"{description(self.text)} (step {self.step}/{self.total}{part})"
 
     @property
     def name(self):
+        """For the logs and the agent."""
         return f"step {self.step} {self.kind}" if self.step else self.kind
 
 
@@ -43,7 +53,7 @@ def next_task(commits, steps):
         return None
     text = steps[done]
     kind = "green" if red else "red" if needs_test(text) else "plain"
-    return Task(done + 1, kind, text)
+    return Task(done + 1, kind, text, len(steps))
 
 
 def rework_misfits(commits, steps):

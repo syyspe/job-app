@@ -71,6 +71,11 @@ class Repo:
     def has_branch(self, name):
         return self.ok("show-ref", "--verify", "--quiet", name)
 
+    def default_branch(self):
+        """Its name, without the remote's."""
+        ref = self.git("symbolic-ref", "--short", f"refs/remotes/{DEFAULT}")
+        return ref.removeprefix("origin/")
+
     def head(self):
         return self.git("rev-parse", "HEAD")
 

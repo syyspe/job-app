@@ -12,9 +12,7 @@ Exits 0 when every entry succeeded, 1 when one didn't, 2 when it couldn't
 start. The page goes to .autopilot/proof/<slug>.html in the main checkout.
 """
 
-import os
 import shutil
-import signal
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -26,7 +24,7 @@ from before import show_before
 from documents import numbered, project_command, proof_entries, sections
 from gates import Result
 from repo import Repo
-from shell import Stopped
+from shell import STOPPED, Stopped, refusal_note, shell_program, stop
 from web_proof import show_tests
 
 AUTOPILOT = Path(__file__).resolve().parent
@@ -127,17 +125,19 @@ def run(entry, cwd):
     has one."""
     if entry.command is None:
         return
+    program, env = shell_program(entry.command)
     process = subprocess.Popen(
-        ["sh", "-c", entry.command], cwd=cwd, stdin=subprocess.DEVNULL,
+        program, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
     )  # fmt: skip
     try:
         out, err = process.communicate(timeout=PROOF_MINUTES * 60)
+        entry.exit_code = process.returncode
     except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
+        stop(process)
         out, err = process.communicate()
+        entry.exit_code = STOPPED
         err += f"\nkilled after {PROOF_MINUTES} minutes".encode()
-    entry.exit_code = process.returncode
     entry.stdout = out.decode(errors="replace")[-KEEP:]
     entry.stderr = err.decode(errors="replace")[-KEEP:]
 
@@ -165,10 +165,9 @@ def failure(entry):
             "print something here, fix it. If the command hides the output, by capturing "
             "or comparing it, the Proof section is wrong: report blocked."
         )
-    return (
-        f"{entry.number}. `{entry.command}` exited {entry.exit_code}:\n"
-        f"{(entry.stderr or entry.stdout).strip()[-2000:]}"
-    )
+    output = (entry.stderr or entry.stdout).strip()[-2000:]
+    exited = f"{entry.number}. `{entry.command}` exited {entry.exit_code}"
+    return f"{exited}:\n{output}{refusal_note(output)}"
 
 
 def summary(shown):

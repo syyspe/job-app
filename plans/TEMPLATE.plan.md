@@ -12,9 +12,12 @@ date: <YYYY-MM-DD>
 
 ## Work order
 
-1. `<what this step does>` — test: `<the test that fails until this step
-   is done, or "none: no behaviour change">`
+1. `<short phrase that names the step>`: `<what this step does>` — test:
+   `<the test that fails until this step is done, or "none: no behaviour
+   change">`
 2. ...
+
+The autopilot shows the short phrase while it builds the step.
 
 Each step that names a test is built red, green, refactor: the test is
 committed failing before its code (`.claude/skills/sdlc/stages/3-build.md`).

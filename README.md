@@ -22,6 +22,10 @@ in `.claude/skills/sdlc/SKILL.md`.
   PR-only, so opening PRs is part of the normal flow, starting with
   bootstrap's own setup PR. Without it nothing breaks; you just open each PR
   in a browser from a compare URL instead.
+- **Only for a sandboxed autopilot:** `srt` (`npm i -g
+  @anthropic-ai/sandbox-runtime`), and on Linux and WSL2 bubblewrap, socat
+  and ripgrep. Nothing to install until a project chooses the sandbox, at
+  its first `/autopilot`.
 
 *(Optional)* set the `ANTHROPIC_API_KEY` secret on the GitHub repo (Settings
 → Secrets → Actions) so `.github/workflows/claude-review.yml` reviews PRs
@@ -793,6 +797,9 @@ command that passes.
    PR ready and merge it, or close it. The autopilot doesn't follow up on a PR;
    changes to it are yours, in the worktree.
 
+   The run ends by printing these steps with your paths filled in, and the
+   commands that clean up after the merge. They are in the run's `run.md` too.
+
 **If it stops**, it says why: an agent needs a decision, a check kept failing,
 or a limit was reached. Sort that out and run the same command again; it
 continues from the last commit that passed. `/autopilot` helps with that too,
@@ -807,14 +814,20 @@ model per stage if you don't want your default one. On a subscription the USD
 figures are list price, not a charge, and the usage window is the real limit:
 a run that reaches it stops, and continues after the reset.
 
-**What it may do.** Agents run in Claude Code's `auto` permission mode, with
-your account and network, in a worktree that is not a sandbox. They are kept
-from pushing and from `gh`, though a determined command could get round that;
-only the program is meant to do either. Use it on projects
-whose code and dependencies you trust. The logs in `.autopilot/` stay on your
+**What it may do.** Agents run in Claude Code's `auto` permission mode in a
+worktree. They are kept from pushing and from `gh`, though a determined
+command could get round that; only the program is meant to do either. The
+first `/autopilot` in a project asks whether its runs are sandboxed. If so,
+the project's code, run by the agents or by the program, can write only to
+the worktree and the caches you allow, can't read your credentials, and
+reaches only the hosts you list. If not, it runs with your account, files
+and network, and the PR says so: use it then only on projects whose code
+and dependencies you trust. The logs in `.autopilot/` stay on your
 machine, and can contain anything the agents read.
 
-How it works, and every check it makes: `.claude/autopilot/README.md`.
+**Configuring it.** Every setting, and how to choose a stage's model and
+effort: [Configuration](.claude/autopilot/README.md#configuration) in the
+autopilot's README. The same file says how it works, and every check it makes.
 
 ## Documentation
 

@@ -3,7 +3,6 @@
 import json
 import re
 
-from repo import DEFAULT
 from shell import Stopped, run_program
 from summary import pr_body
 
@@ -15,10 +14,9 @@ def ship(job, docs):
     body.write_text(pr_body(job, docs), encoding="utf-8")
     tree.git("push", "--quiet", "--set-upstream", "origin", job.slug)
     job.run.note("ship: pushed")
-    target = tree.git("symbolic-ref", "--short", f"refs/remotes/{DEFAULT}")
     done = run_program(
         ["gh", "pr", "create", "--draft", "--head", job.slug,
-         "--base", target.removeprefix("origin/"), "--title", title(job),
+         "--base", tree.default_branch(), "--title", title(job),
          "--body-file", str(body)],
         tree.path,
     )  # fmt: skip

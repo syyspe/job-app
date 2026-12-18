@@ -13,7 +13,7 @@ one_try() { set_config 's/"gate_retries": 2/"gate_retries": 0/'; }
 planned && builds 2
 autopilot
 same "succeeds" "$code" 0
-expect "says what to do next" "$out" "The PR is open: https://gh.test/1"
+expect "says what to do next" "$out" "The PR is open, as a draft: https://gh.test/1"
 same "commits" "$(subjects)" "plan|Red: export prints|Print it|Tidy up"
 same "one turn per checkpoint, and two judges" "$(calls)" 6
 expect "names the skills" "$(cat "$fake/2.prompt")" "if your session lists it: simple-code."
@@ -25,9 +25,28 @@ expect "in the same session" "$(cat "$fake/3.args")" "--resume"
 expect "no test for a step without one" "$(cat "$fake/4.prompt")" "Do step 2, which changes no behaviour"
 expect "logs the failing run" "$(gate_log)" '"stage": "build step 1 red", "passed": true, "gate": "the new test fails", "problem": "", "final": false, "command": "sh check.sh", "exit_code": 1'
 expect "lists the stubs" "$(gate_log)" '"gate": "the red commit has a test", "problem": "", "final": false, "command": null, "exit_code": null, "output": "src/export.sh"'
+turns() { grep -E "^build: " <<<"$out"; }
+same "says what it is on, and how far" "$(turns)" "build: Print it (step 1/2, test)
+build: Print it (step 1/2, code)
+build: Tidy up the helper (step 2/2)"
 approves 7
 autopilot
 same "a built stream needs no build agent" "$code $(calls)" "0 8"
+
+# described <Work order step> <what the build calls it>
+described() {
+  planned && by_hand "sed -i 's#^1\. Print it#1. $1#' $P && git commit -qam step"
+  agent 2 "$BLOCKED"
+  autopilot
+  same "described: $2" "$(turns)" "build: $2 (step 1/2, test)"
+}
+described "**One form.** Move it." "One form"
+described '\`a.py\` and b: more' '`a.py` and b'
+described "The cap – in the view" "The cap"
+described "One long sentence of more than seventy characters that never comes to a stop" \
+  "One long sentence of more than seventy characters that never comes to…"
+described "Two parts:\\n   - a\\n   - b" "Two parts"
+described "No stop\\n   - a bullet" "No stop"
 
 # --- A gate's problem goes back to the same session.
 planned && echo simple-code >"$fake/2.skills"
@@ -176,6 +195,7 @@ agent 1 "$DONE" "$PLAIN" && echo simple-code >"$fake/1.skills"
 approves 2
 autopilot
 same "continues a build begun by hand" "$code" 0
+same "counts the steps it had" "$(turns)" "build: Tidy up the helper (step 2/2)"
 expect "at its next step" "$(cat "$fake/1.prompt")" "Do step 2"
 
 # cannot_continue <name> <expected problem> <commits made by hand>

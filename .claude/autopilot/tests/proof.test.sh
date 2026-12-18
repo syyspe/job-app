@@ -61,6 +61,15 @@ nope"
 expect "the page shows the failure" "$(page)" "failed, exit 3"
 expect "and the errors" "$(page)" '<pre class="stderr">nope'
 
+# --- One that runs out of time fails, whatever srt exits with when stopped.
+proved "s|1. \`sh src/export.sh\`|1. \`echo begun; sleep 60\`|"
+set_config 's/"rework_rounds": 2/"rework_rounds": 0/; s/"sandbox": false/"sandbox": true, "network": []/'
+sed -i 's/^PROOF_MINUTES = 5$/PROOF_MINUTES = 0.02/' .claude/autopilot/proof.py
+autopilot
+same "out of time stops" "$code $(calls)" "1 0"
+expect "says so" "$out" "killed after 0.02 minutes"
+same "leaves the tree as committed" "$(dirt)" ""
+
 # --- A command that prints nothing shows nothing, so it fails too.
 proved "s|1. \`sh src/export.sh\`|1. \`out=\$(sh src/export.sh) \&\& [ -n \"\$out\" ]\`|"
 set_config 's/"rework_rounds": 2/"rework_rounds": 0/'

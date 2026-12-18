@@ -48,12 +48,12 @@ def build(job, task, builder):
             f"This failed the gate '{failed.gate}' ({task.name}):\n\n{failed.problem}\n\n"
             "Fix that and commit. You may amend or redo your commits after "
             f"{job.start[:10]}, but not that one or older ones."
-        ), task.name)  # fmt: skip
+        ), task)  # fmt: skip
 
     prompt = f"{PROMPTS[task.kind].format(step=task.step)}\n\n{task.text}"
     if not builder.calls:
         prompt = f"{introduction(job)}\n\n{prompt}"
-    work(builder, prompt, task.name)
+    work(builder, prompt, task)
     gates = build_gates(job, task, builder)
     job.gates.retry((f"build {task.name}", gates), fix, job.config["gate_retries"])
     job.start = job.worktree.head()

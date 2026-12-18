@@ -5,7 +5,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 
-from shell import Stopped, run_command
+from shell import Stopped, refusal_note, run_command
 
 
 @dataclass
@@ -28,7 +28,9 @@ class Result:
 def command_gate(gate, command, cwd):
     """Passes when the command exits 0."""
     exit_code, output = run_command(command, cwd)
-    problem = f"`{command}` exited {exit_code}:\n{output}" if exit_code else ""
+    problem = ""
+    if exit_code:
+        problem = f"`{command}` exited {exit_code}:\n{output}{refusal_note(output)}"
     return Result(gate, problem, command=command, exit_code=exit_code, output=output)
 
 

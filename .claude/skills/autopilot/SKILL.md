@@ -48,12 +48,68 @@ only commits.
 - `.claude/autopilot/config.json`: `setup` installs the dependencies in a fresh
   worktree, if the project has any. `test_files` matches the project's tests,
   and tests don't share files with the code.
+- If the Test, E2E or `setup` command uses Docker Compose and `config.json`
+  has no `cleanup`, suggest one: `docker compose down --volumes --rmi local`.
+  The finished run shows it to the user, and doesn't run it. Check first that
+  nothing fixes the Compose project's name: a `name:` in the compose file, or
+  `COMPOSE_PROJECT_NAME` in a `.env` that `setup` copies. With a fixed name it
+  would delete the user's own database, so leave it out.
 - If `CLAUDE.md` has an `E2E:` command, `setup` also installs its browser
   (`npx playwright install chromium`), and the tests start their own server
   rather than reusing one that's running.
 
 The run checks the rest itself before it spends anything: logins, a clean
 tree, passing tests, whether origin takes the branch.
+
+### The sandbox, the first time
+
+If `config.json` has no `"sandbox"` key, the project hasn't decided whether
+its runs are sandboxed, and `run.py` won't start until it has. Ask, as its
+own question:
+
+> Run this project's autopilot in a sandbox? Yes: the project's code (setup,
+> tests, the agents' commands) can write only to the run's worktree and the
+> caches you allow, can't read your credentials, and reaches only the hosts
+> you list. It needs a few tools installed. No: it runs as you, with your
+> files and network, as before.
+
+On **native Windows**, don't ask: the sandbox runs on Linux, WSL2 and macOS
+only. Say so, and write `"sandbox": false`.
+
+On **no**, write `"sandbox": false`.
+
+On **yes**:
+
+1. Run `python3 .claude/autopilot/sandbox.py`. It prints what's missing and
+   the line that installs it, or nothing.
+2. Install what it names:
+   - `srt`: run `npm i -g @anthropic-ai/sandbox-runtime` yourself, after
+     asking.
+   - bubblewrap, socat and ripgrep need `sudo`, which you can't type a
+     password for. Give the user the line to run as `! <command>`:
+     `sudo apt-get install bubblewrap socat ripgrep` (`sudo dnf install
+     bubblewrap socat ripgrep`, `sudo pacman -S bubblewrap socat ripgrep`).
+   - On Ubuntu 24.04 or later, bubblewrap may also need
+     `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+   Run the check again until it prints nothing.
+3. Write `"sandbox": true`, with the hosts the project's setup and tests
+   need in `"network"`, and the caches they write outside the worktree in
+   `"writable"`. Derive them from the stack, as bootstrap derives `setup`:
+   - npm: `registry.npmjs.org`; cache `~/.npm`.
+   - pip: `pypi.org`, `files.pythonhosted.org`; cache `~/.cache/pip`.
+   - Playwright: `cdn.playwright.dev`,
+     `playwright.download.prss.microsoft.com`; browsers in
+     `~/.cache/ms-playwright`.
+   - Anything else the tests call out to. A project with no dependencies
+     gets `"network": []`, which means no network at all.
+
+   Say plainly that a cache in `writable` is shared with the user's own
+   work, and a run can write into it.
+
+Either way, the change is left uncommitted in this checkout, which is where
+`run.py` reads it. Tell the user to commit it on a branch with their next
+PR, so the choice holds for everyone. Once it's committed with `true`, a
+teammate's run without the tools stops and says what to install.
 
 ## 4. Give the command
 
@@ -67,8 +123,9 @@ python3 .claude/autopilot/run.py <slug>
 If the stream's branch is checked out there, switch to the default branch
 first: the autopilot works in a worktree beside the checkout. Say what it may
 cost at most (`run.usd` in `config.json`) and that it ends in a draft PR for
-the user to read, with a proof page at `.autopilot/proof/<slug>.html`, or
-stops and says why.
+the user to read, with a proof page at `.autopilot/proof/<slug>.html`, and
+the steps left to the user, from trying the change to removing the worktree.
+Or it stops and says why.
 
 ## When a run stopped
 
@@ -84,6 +141,9 @@ passed its gates, once the cause is gone:
 | a limit was reached | Look at what used it up before raising it in `config.json` |
 | usage window reached | Run it again after the reset |
 | overlap with another stream | Wait for that one to merge, or settle it under Related streams |
+| the project hasn't decided whether the autopilot runs sandboxed | Ask, as in "The sandbox, the first time" |
+| the sandbox needs a tool that isn't installed | Install it as that section says, or set `"sandbox": false` |
+| the sandbox refused, or may have refused, something | If the project needs the named host or path, add it to `network` or `writable` in `config.json`. If it doesn't, the code was doing something it shouldn't: settle it in the brief or the plan |
 | a proof command printed nothing, or the build is `blocked` on the Proof section | The section is wrong, and the build may not change it. Fix the commands in the plan so they show the program's output, commit, and run again |
 
 Work that hadn't passed its gates is in `set-aside.patch` in the run's
