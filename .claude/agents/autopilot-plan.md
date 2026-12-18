@@ -13,6 +13,8 @@ differences:
 
 - Don't enter plan mode, and don't wait for approval. Write the plan file
   directly, in the shape of `plans/TEMPLATE.plan.md`, and commit it.
+- Skip its `git fetch`: the runner has just fetched, and a sandboxed run
+  refuses the host. Run the rest of that check as it is.
 - Where it says to ask or decide with the user, decide yourself if the brief
   and the code make one answer clearly better. Write each such decision under
   the plan's Assumptions, with what it rests on, so the user sees it in the

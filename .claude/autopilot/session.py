@@ -1,7 +1,7 @@
 """Runs one agent as a `claude -p` session, within limits, and logs it.
 
     run = Run(config, run_dir)
-    run.work_in(worktree)
+    run.work_in(worktree, sandbox)
     build = Session(run, "build", "autopilot-build")
     outcome = build.send("Write the failing test for step 1.", step="1")
     outcome = build.send("Gate passed. Go to green.", step="1")
@@ -66,6 +66,7 @@ class Run:
         self.dir = Path(run_dir)
         self.sessions = 0
         self.notes = []
+        self.sandbox = None  # set by work_in()
         self.meter = Meter("run", config["run"])
         self.stage_meters = {
             stage: Meter(f"{stage} stage", limits)
@@ -78,11 +79,13 @@ class Run:
         self.notes.append(f"{datetime.now():%H:%M:%S} {text}")
         print(text, flush=True)
 
-    def work_in(self, worktree):
-        """Where the sessions run, a Repo. AUTOPILOT_RUN keeps the SessionStart
-        hook from giving them its instructions for interactive sessions."""
+    def work_in(self, worktree, sandbox):
+        """Where the sessions run, a Repo, and their Sandbox, None for none.
+        AUTOPILOT_RUN keeps the SessionStart hook from giving them its
+        instructions for interactive sessions."""
         env = {**os.environ, "AUTOPILOT_RUN": "1", **no_push(worktree)}
         self.place = {"cwd": worktree.path, "env": env}
+        self.sandbox = sandbox
 
 
 def no_push(worktree):
@@ -151,6 +154,8 @@ class Session:
         for option in ("model", "effort"):
             if option in self.settings:
                 command += [f"--{option}", self.settings[option]]
+        if self.run.sandbox:
+            command += ["--settings", str(self.run.sandbox.claude)]
         if self.agent in SCHEMAS:
             command += ["--json-schema", json.dumps(SCHEMAS[self.agent])]
         return [*command, "--disallowedTools", *DENIED_TOOLS]

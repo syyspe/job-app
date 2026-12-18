@@ -64,6 +64,9 @@ fixture && set_config 's/"setup"/"stup"/' && autopilot
 same "bad config" "$code" 2
 expect "bad config: says where" "$out" "config: 'setup' is missing"
 
+fixture && set_config 's/"setup": ""/"setup": "", "cleanup": true/' && autopilot
+expect "bad cleanup: says where" "$code $out" "2 cleanup: must be a string"
+
 # --- A brief on its own branch, pushed but not merged; and a setup command.
 fixture && set_config 's/"setup": ""/"setup": "echo ready >.autopilot"/'
 echo '.autopilot' >.gitignore && echo 'cat .autopilot' >check.sh && publish

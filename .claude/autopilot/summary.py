@@ -8,6 +8,8 @@ from documents import affected_paths, sections, shared_paths
 from proof import GATE
 from repo import DEFAULT
 
+UNSANDBOXED = 'This run was not sandboxed (`"sandbox": false` in `.claude/autopilot/config.json`).'
+
 
 def pr_body(job, docs):
     tree = job.worktree
@@ -28,6 +30,8 @@ def pr_body(job, docs):
         f"Built by the autopilot from `{job.brief}` and `{job.plan}`, "
         "with no person in the loop. Nobody has read this code yet."
     )
+    if not job.sandbox:
+        intro += f"\n\n{UNSANDBOXED}"
     return "\n\n".join([intro, *(f"## {name}\n\n{text}" for name, text in parts.items())])
 
 

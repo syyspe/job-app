@@ -40,7 +40,30 @@ agent 6 '{"verdict": "PASS WITH CONCERNS", "findings": ["odd name"]}'
 agent 7 '{"important": [], "nits": ["long line"]}'
 autopilot
 same "ships" "$code $(calls)" "0 7"
-expect "prints the address" "$out" "The PR is open: https://gh.test/1"
+# ending [with its dependencies] [proof page]: what a finished run says.
+ending() {
+  cat <<EOF
+The PR is open, as a draft: https://gh.test/1
+No person has read this code yet. What's left is yours:
+
+1. Read the PR, its Assumptions first${2:-, and the proof page:
+   $PWD/.autopilot/proof/001-export.html}
+2. Try it. The branch is checked out here${1:-}:
+   cd $work
+   Build and run it as CLAUDE.md says. Commit and push any fixes from here.
+3. Mark the PR ready and merge it, on GitHub.
+4. Then update your checkout and clean up:
+   cd $PWD
+   git switch main && git pull
+EOF
+}
+CLEANUP="   git worktree remove $work
+   git branch -d 001-export"
+expect "ends with what is left to do" "$out
+" "
+$(ending)
+$CLEANUP
+"
 same "pushes the branch" "$(pushed)" "$(tip)"
 same "opens a draft" "$(sed '$d' "$fake/pr" | paste -sd ' ')" \
   "pr create --draft --head 001-export --base main --title Export --body-file"
@@ -65,9 +88,35 @@ expect "costs of the run" "$(body)" "| run | 14 | "
 expect "one run" "$(body)" "This was the only run."
 expect "run.md says how it ended" "$(summary)" "# 001-export
 
-The PR is open: https://gh.test/1"
-expect "run.md has the agents" "$(summary)" "build: autopilot-build is working (step 1 red)"
+$(ending)
+$CLEANUP
+
+## Cost"
+expect "run.md has the agents" "$(summary)" "build: Print it (step 1/2, test)"
 expect "run.md has the gates" "$(summary)" "build step 1 red: ok: the new test fails"
+
+# The commands it ends with work as they stand, after a squash merge too.
+merged "git merge -q --squash origin/001-export"
+git branch -q -u origin/main main # as in any clone
+(eval "$(sed -n '/^4\. /,$p' <<<"$out" | sed 1d)") >/dev/null 2>&1
+same "cleans up: the worktree" "$([ -e "$work" ] && echo there)" ""
+same "cleans up: the branch" "$(git branch --list 001-export)" ""
+same "cleans up: up to date" "$(git log -1 --format=%s)" "theirs"
+
+# --- The ending follows the project.
+built && set_config 's/"setup": ""/"setup": "true"/' && approves 1
+autopilot
+expect "with a setup" "$out" "$(ending ", with its dependencies installed")"
+built && set_config 's/"setup": ""/"setup": "", "cleanup": "echo down >..\/cleaned"/' && approves 1
+autopilot
+expect "the project's cleanup, before the worktree goes" "$out" "git switch main && git pull
+   (cd $work && echo down >../cleaned)
+   git worktree remove $work"
+same "is left to the user" "$([ -e "$dir/cleaned" ] && echo ran)" ""
+built && by_hand "sed -i '/^## Proof/,\$d' $P; printf '## Proof\n\nNone — a refactor\n' >>$P; git commit -qam x"
+approves 1 && autopilot
+expect "nothing to prove: no page" "$out" "1. Read the PR, its Assumptions first.
+2. Try it."
 
 # --- Failures on the way are in the PR, and how a run stopped in run.md.
 built && agent 1 '{"verdict": "FAIL", "findings": ["x"]}'

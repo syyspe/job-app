@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Stands in for srt (@anthropic-ai/sandbox-runtime) in tests: runs the
+# command unconfined, as `srt --settings <file> -c <command>` would run it
+# confined.
+#
+# Logs one line per call to FAKE_DIR/srt.log: the settings file, the
+# command, and GH_TOKEN as the command would see it.
+#
+# Like the real one, it keeps a placeholder file in the working directory
+# while the command runs. On SIGTERM it ends the command, removes the
+# placeholder and exits 0. With SRT_DEBUG set, it logs to stderr, with a
+# refusal for each line "<count> <host>" in FAKE_DIR/refuse. FAKE_DIR/srt.error
+# is why it can't start.
+[ "$1" = --settings ] && [ "$3" = -c ] || { echo "fake srt: unexpected $*" >&2; exit 2; }
+echo "settings=$2 gh=[${GH_TOKEN:-}] cmd=${4#"exec 2>&1"$'\n'}" >>"$FAKE_DIR/srt.log"
+
+if [ -e "$FAKE_DIR/srt.error" ]; then
+  cat "$FAKE_DIR/srt.error" >&2
+  exit 1
+fi
+if [ -n "${SRT_DEBUG:-}" ]; then
+  printf '[SandboxDebug] Command string mode (-c): %s\n' "$4" >&2
+  printf '[SandboxDebug] {\n  "allowedHosts": []\n}\n' >&2
+  if [ -e "$FAKE_DIR/refuse" ]; then
+    while read -r count host; do
+      for ((i = 0; i < count; i++)); do
+        echo "[SandboxDebug] No matching rule, denying: $host:443"
+        echo "[SandboxDebug] Connection blocked to $host:443"
+      done >&2
+    done <"$FAKE_DIR/refuse"
+  fi
+fi
+
+touch .bashrc
+trap 'kill -9 $child; rm -f .bashrc; exit 0' TERM
+sh -c "$4" &
+child=$!
+wait $child
+code=$?
+rm -f .bashrc
+exit $code

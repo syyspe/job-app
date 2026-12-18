@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stands in for rg in tests: only its presence is checked.
+exit 0
