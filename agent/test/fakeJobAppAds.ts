@@ -106,6 +106,10 @@ interface TransitionTarget {
 
 async function answerTransition({ fake, ad }: TransitionTarget, req: IncomingMessage, res: ServerResponse) {
   const transition = { id: ad.id, ...(await readJson(req)) } as FakeTransition
+  // Not recorded: the server refuses the request without reading it.
+  if (fake.textTooLargeFor === ad.id && transition.body !== undefined) {
+    return sendJson(res, 413, { error: 'request entity too large' })
+  }
   fake.transitions.push(transition)
   if (fake.transitionFailsFor === ad.id) return sendJson(res, 500, { error: 'internal server error' })
   applyTransition(ad, transition)

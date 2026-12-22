@@ -55,6 +55,13 @@ export interface AdTransition {
   error?: string
 }
 
+// The text of a fetched ad, and what its page names.
+export interface AdText {
+  body: string
+  company?: string
+  deadline?: string
+}
+
 // POST /api/ads: the unique key is (source, externalId).
 export interface AdIngest {
   source: string
@@ -98,6 +105,8 @@ export interface JobAppClient {
   listAllAds: () => Promise<AdSummary[]>
   getAd: (id: number) => Promise<Ad>
   transitionAd: (id: number, transition: AdTransition) => Promise<AdSummary>
+  // 'too_large' when the API refuses the text with a 413; the ad has not moved.
+  storeAdText: (id: number, text: AdText) => Promise<AdSummary | 'too_large'>
   setPrescreen: (id: number, prescreen: AdPrescreen) => Promise<AdSummary>
   draftAd: (id: number, upload: DraftUpload) => Promise<{ applicationId: number }>
   markReported: (ids: number[]) => Promise<void>
@@ -218,6 +227,7 @@ export function createJobAppClient(config: JobAppConfig): JobAppClient {
     getAd: (id) => receive(send, { method: 'GET', path: `/api/ads/${id}` }, adSchema),
     transitionAd: (id, transition) =>
       receive(send, { method: 'POST', path: `/api/ads/${id}/transition`, body: transition }, adSummarySchema),
+    storeAdText: async () => ({}) as AdSummary,
     setPrescreen: (id, prescreen) =>
       receive(send, { method: 'POST', path: `/api/ads/${id}/prescreen`, body: prescreen }, adSummarySchema),
     draftAd: async (id, upload) => {

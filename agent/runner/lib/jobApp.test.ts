@@ -213,10 +213,18 @@ test('a failed ingest is an exit-1 error naming the route', async () => {
 test('a ready transition carries the body, company and deadline', async () => {
   fake.ads.push(fakeAd({ id: 1, company: '' }))
 
-  await client().transitionAd(1, { to: 'ready', body: 'Text', company: 'Page Oy', deadline: '2026-12-31' })
+  await client().storeAdText(1, { body: 'Text', company: 'Page Oy', deadline: '2026-12-31' })
 
   expect(fake.transitions).toEqual([{ id: 1, to: 'ready', body: 'Text', company: 'Page Oy', deadline: '2026-12-31' }])
   expect(fake.ads[0]).toMatchObject({ state: 'ready', body: 'Text', company: 'Page Oy', deadline: '2026-12-31' })
+})
+
+test('a text the API refuses as too large is too_large, and the ad stays', async () => {
+  fake.ads.push(fakeAd({ id: 1 }))
+  fake.textTooLargeFor = 1
+
+  expect(await client().storeAdText(1, { body: 'Text' })).toBe('too_large')
+  expect(fake.ads[0]).toMatchObject({ state: 'new', attempts: 0, body: null })
 })
 
 test('marks ads reported', async () => {
