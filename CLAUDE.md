@@ -132,52 +132,38 @@ with no `failed` line. Playwright: `N passed`.
 
 ## Architecture
 
-- `src/` — the React app. `main.tsx` mounts; `App.tsx` is the auth shell
-  (login state, login/logout, the `<main>`/`<h1>` frame). Presentational
-  components live in `src/components/` with a test beside each, non-visual
-  helpers in `src/lib/`, and `src/test/setupTests.ts` is the Vitest setup
-  named by `vite.config.ts`.
-- `server/` — the Express API. `index.ts` reads the env and listens; `app.ts`
-  is wiring only (routers, static files, error handler). One router factory
-  per resource in `server/routes/`, row shapes and row→domain mappers in
-  `server/models/`, Express-free helpers in `server/lib/`, middleware in
-  `server/middleware/`, `openDatabase` in `server/db/index.ts`.
-- `mcp/` — the stdio MCP server Claude Desktop talks to. It speaks HTTP to a
-  running API exactly as the browser does and opens no database. `index.ts`
-  reads the three `JOBAPP_*` env vars and connects the stdio transport;
-  `server.ts` is `createMcpServer(client)`, wiring only; `lib/` carries no MCP
-  dependency; `tools/` is one file per tool group, each exporting a
-  `register*Tools(server, client)` with zod schemas.
-- `agent/` — the job search agent's own processes. `agent/profile/` holds the
-  profile index commands and the `search_profile` stdio MCP server, with no
-  job-app credentials and nothing in its MCP entry writing to stdout.
-  `agent/runner/` holds the job-app credentials (`profile:sync`, the daily
-  run). It may import `agent/profile/lib/`, never the reverse. Nothing
-  in `agent/` imports `server/` or `mcp/`. The one coupling the other way is
-  by path: `server/` spawns `agent/runner/commands/{run,collect}.ts` for runs
-  started from the UI (`server/lib/agentRunner.ts`) and imports nothing from
-  `agent/`.
+- `src/` — the React app: components in `src/components/` with a test beside
+  each, non-visual helpers in `src/lib/`.
+- `server/` — the Express API, and the only part that opens the database.
+- `mcp/` — the stdio MCP server Claude Desktop talks to. It reaches the API
+  over HTTP and imports only `server/types.ts`; its tests may import more.
+- `agent/` — the job search agent's own processes. `agent/runner/` holds the
+  credentials and may import `agent/profile/` and `agent/lib/`, never the
+  reverse; `agent/profile/` holds no job-app credentials. Nothing in `agent/`
+  imports `server/` or `mcp/`, and `server/` imports nothing from `agent/`: it
+  spawns runner commands by path.
 - `public/` — served verbatim at the site root, not processed by Vite.
-- `e2e/` — Playwright specs, configured by `playwright.config.ts`.
+- `e2e/` — Playwright specs.
+- `docs/` — how the code works, kept in step by the `document` skill.
+- `brief/`, `plans/` — one file per stream, written in Stages 1 and 2.
 - `dist/`, `node_modules/`, `test-results/`, `playwright-report/` are
   generated — never edit by hand, never commit.
 
-`docs/architecture.md` has the file-by-file detail — what each module is for
-and what already exists — to read on demand rather than every session.
-`docs/` isn't under the `document` skill yet: there is no
-`docs/content-plan.md` until `/document-baseline` runs, so `doc-check.py`
-stops at its absence, and Stage 4's docs step updates `docs/` by hand. These
-are the invariants a directory listing won't tell you:
+`docs/architecture.md` routes a task to the page and files that answer it: read
+it on demand rather than every session. `docs/content-plan.md` indexes every
+page. These are the invariants a directory listing won't tell you:
 
 - **`app.ts`'s mount order is the security model.** `auth router →
-  requireSession → the rest` is what protects everything, and `requireAdmin`
-  mounted at `/api/users` alone is what keeps the user routes to admins.
+  requireSession → the rest` is what protects everything, `requireAdmin`
+  mounted at `/api/users` alone is what keeps the user routes to admins, and
+  `requireAgentAccess` at `/api/agent` does the same for agent runs.
 - **Express 5 doesn't parse cookies.** `server/lib/cookies.ts` reads the
   session cookie by hand; that is the only reason the file exists.
 - **The domain types are duplicated by hand.** `server/types.ts` is the
   server's copy and `src/types.ts` the client's; the two are kept in step
-  manually. `ApplicationInput` is the exception — the server's copy lives in
-  `server/lib/validation.ts`, beside the check that enforces it.
+  manually. `ApplicationInput` and `UserInput` are the exceptions — the
+  server's copies live in `server/lib/validation.ts`, beside the checks that
+  enforce them.
 - **Components never call `fetch`.** Every call against `/api` goes through
   `src/lib/api.ts`, which sends `credentials: 'same-origin'` and throws
   `UnauthorizedError` on a 401.

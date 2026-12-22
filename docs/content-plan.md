@@ -20,7 +20,8 @@ So, on top of the `document` skill's rules:
   together, because that is how streams change the code. A typical stream
   should need the architecture page and one or two subsystem pages.
 - **Short.** Stage 2 reads this file and `architecture.md` for every stream:
-  aim for under 150 lines each, and under 200 for a subsystem page. Move
+  aim for under 150 lines for `architecture.md` and about 200 for this file or a
+  subsystem page. Move
   detail down a tier rather than growing a page.
 - **Say what the code can't show quickly:** which file owns what, flows across
   files, rules and their reasons. Don't restate what reading one short
@@ -66,8 +67,9 @@ Excluded on purpose, so that a test edit never marks a doc stale:
   fakes and setup. `testing.md` says what is there.
 - `agent/runner/lib/sources/fixtures/` — synthetic alert mails and ad pages.
 
-Outside the inventory: `e2e/`, `public/` and the root configs, which
-`testing.md` and `architecture.md` mention, and `.claude/`, `brief/` and
+Outside the inventory: `e2e/`, `public/`, the test configs and `package.json`,
+which `testing.md` and `architecture.md` mention; the TypeScript and lint
+configs, which no page describes; and `.claude/`, `brief/` and
 `plans/`, which are the development process rather than the product.
 
 ## Entry points
@@ -152,18 +154,6 @@ link to them instead of restating them.
 | [in-app-agent](in-app-agent.md) | Kept, live: 052 is open | Contracts of streams 048–052: engines, spend, runs from the UI, cut-over |
 | [ad-inbox-review](ad-inbox-review.md) | Kept | The 2026-11-23 review that led to the later inbox streams |
 
-### Generation order
-
-1. Tier 1: `architecture`, `data-model`, `testing`. Written.
-2. Tier 2: all ten pages. Written.
-3. Tier 3: all four pages. Written.
-
-### Still to change outside `docs/`
-
-Two files change when the baseline ships: `CLAUDE.md`'s Architecture section,
-which still says there is no content plan, and any `README.md` text about
-`docs/` that no longer holds.
-
 ## Project-specific checks
 
 Checks that depend on this stack, which `doc-check.py` deliberately doesn't
@@ -189,9 +179,15 @@ git grep -nE "(from|import\(|import) ?['\"]\.[^'\"]*/runner/" -- agent/profile a
 git grep -nE "(from|import\(|import) ?['\"]\.[^'\"]*/(server|agent|src)/" -- mcp ':(exclude)*.test.ts' ':(exclude)mcp/test/' | grep -v 'server/types.ts'
 ```
 
-The searches can't show the couplings that aren't imports: `server/` starts
-runner commands by path (`server/lib/agentRunner.ts`), and `src/`, `mcp/` and
-`agent/runner/` depend on the API over HTTP.
+The last search lets any import from `server/types.ts` through, so it doesn't
+check that only those two constants are used.
+
+The searches can't show the couplings that aren't imports:
+
+- `server/lib/agentRunner.ts` starts runner commands by path, and
+  `agent/runner/lib/sandbox.ts` starts `agent/profile/index.ts` by path.
+- `src/`, `mcp/` and `agent/runner/` depend on the API over HTTP.
+- `src/lib/agentRuns.ts` parses the `api:` line `agent:run` prints.
 
 ## Pass log
 
@@ -201,7 +197,5 @@ the baseline, audits, larger restructurings.
 | Date | Branch | What changed | doc-check |
 |---|---|---|---|
 | 2026-12-22 | `docs-baseline` | Pass 1: inventory and plan; the stream contracts indexed as they are | exit 0; 0/172 covered, 172 in open areas; 5 docs |
-| 2026-12-22 | `docs-baseline` | Pass 2, Tier 1: `data-model` and `testing` written; `architecture` written above its old text, minus the parts the two new pages took over. No rows added or removed | exit 0; 15/172 covered, 157 more in open areas; 7 docs |
-| 2026-12-22 | `docs-baseline` | Pass 2, Tier 2, first part: seven pages written, `api-core`, `web-core`, `accounts`, `applications`, `ad-inbox`, `mcp`, `profile-corpus`; their old text removed from `architecture`. No rows added or removed, no corrections to Tier 1. Left in this tier: `ad-sources`, `model-steps`, `runner`, then its re-scan | exit 0; 112/172 covered, 60 more in open areas; 14 docs |
-| 2026-12-22 | `docs-baseline` | Pass 2, Tier 2, second part: `ad-sources`, `model-steps` and `runner` written; the last old text removed from `architecture`, now Done; `open` emptied and the planned scope deleted. Re-scan of the tier: no rows added or removed, no corrections to Tier 1. Tier 2 is done; next Tier 3's four candidates | exit 0; 172/172 covered, 0 in open areas; 17 docs |
-| 2026-12-22 | `docs-baseline` | Pass 2, Tier 3: `migrations`, `markdown-edits`, `ad-states` and `sandbox` written. Re-scan: no rows added or removed. One correction pushed up: `ad-inbox` now says that attempts are counted across steps. Pass 2 is done; next Pass 3, the audit | exit 0; 172/172 covered, 0 in open areas; 21 docs |
+| 2026-12-22 | `docs-baseline` | Pass 2, in four commits: Tier 1 (3 pages), Tier 2 (10) and Tier 3 (4) written; `architecture` replaced its old text. Re-scans added or removed no rows | exit 0; 172/172 covered, 0 in open areas; 21 docs |
+| 2026-12-22 | `docs-baseline` | Pass 3, audit by `doc-auditor` over every page: 22 findings, all confirmed, none rejected; finding 9 (`INSERT`s and times) corrected more narrowly than proposed. Also corrected: `CLAUDE.md`'s Architecture section and `README.md`, "Documentation". Import searches clean | exit 0; 172/172 covered, 0 in open areas; 21 docs |

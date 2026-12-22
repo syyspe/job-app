@@ -1,6 +1,6 @@
 # Data model
 
-<!-- sources: server/db/ server/models/ server/types.ts src/types.ts -->
+<!-- sources: server/db/ server/models/ server/types.ts src/types.ts server/lib/migrations.ts server/lib/validation.ts server/routes/users.ts -->
 
 Up: [architecture](architecture.md) · Index: [content plan](content-plan.md)
 

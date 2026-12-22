@@ -57,10 +57,11 @@ the date columns come before the seed's rebuild, which copies them.
 - **Return early if the table itself is missing**, as the two for `ads` and
   `agent_runs` do. `SCHEMA` has created it by then in normal use, but tests call
   `migrate` on its own.
-- **An added column needs a constant default.** SQLite refuses
-  `datetime('now')` in `ADD COLUMN`. So a migrated `created_at` defaults to `''`
-  where a new database's defaults to the current time, and every `INSERT` sets
-  its times itself.
+- **An added `NOT NULL` column needs a constant default**; a nullable one needs
+  none. SQLite refuses `datetime('now')` in `ADD COLUMN`. So a migrated
+  `created_at` defaults to `''` where a new database's defaults to the current
+  time, and every `INSERT` into `applications` and `attachments` sets its times
+  itself. Those into `users`, `sessions` and `ads` rely on the defaults.
 
 ## Rebuilding a table
 

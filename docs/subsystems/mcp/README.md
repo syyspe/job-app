@@ -84,7 +84,8 @@ has to go on.
 
 A test beside each tool file, against the real API through
 `mcp/test/harness.ts`; `mcp/lib/client.test.ts` and `files.test.ts`. A server
-change that breaks a tool fails here.
+change that breaks a tool fails here. `mcp/server.test.ts` pins the list of
+tools, and `mcp/index.test.ts` the exit when a variable is missing.
 
 ## Related
 

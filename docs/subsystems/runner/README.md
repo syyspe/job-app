@@ -1,6 +1,6 @@
 # Runner
 
-<!-- sources: agent/runner/daily-run.sh agent/runner/commands/run.ts agent/runner/commands/sync.ts agent/runner/lib/counted.ts agent/runner/lib/dailyRun.ts agent/runner/lib/env.ts agent/runner/lib/handoverExpiry.ts agent/runner/lib/jobApp.ts agent/runner/lib/lock.ts agent/runner/lib/oneLine.ts agent/runner/lib/runnerConfig.ts agent/runner/lib/runOutput.ts agent/runner/lib/smtp.ts agent/runner/lib/state.ts agent/runner/lib/story.ts agent/runner/lib/summary.ts agent/runner/lib/sync.ts -->
+<!-- sources: agent/runner/daily-run.sh agent/runner/commands/collect.ts agent/runner/commands/draft.ts agent/runner/commands/evaluate.ts agent/runner/commands/run.ts agent/runner/commands/sync.ts agent/runner/lib/counted.ts agent/runner/lib/dailyRun.ts agent/runner/lib/env.ts agent/runner/lib/handoverExpiry.ts agent/runner/lib/jobApp.ts agent/runner/lib/lock.ts agent/runner/lib/oneLine.ts agent/runner/lib/runnerConfig.ts agent/runner/lib/runOutput.ts agent/runner/lib/smtp.ts agent/runner/lib/state.ts agent/runner/lib/story.ts agent/runner/lib/summary.ts agent/runner/lib/sync.ts -->
 
 Up: [architecture](../../architecture.md) · Index: [content plan](../../content-plan.md)
 
@@ -48,7 +48,9 @@ directly. Then, in `runDaily`:
 1. **Collect** the alert emails and apply the title rules.
 2. **Expire hand-overs.** An ad in `awaiting_handover` is dismissed
    `handoverWaitDays` after it was first seen, or after its deadline day if that
-   is sooner. A hand-over ad in `ready` or `suitable` past its deadline goes too.
+   is sooner. Only a deadline written `YYYY-MM-DD` counts. An ad that has one and
+   a stored fetch request waits for the deadline alone. A hand-over ad in `ready`
+   or `suitable` past its deadline goes too.
 3. **Check** Ollama, then the sandbox. If either fails, steps 4 to 7 are skipped
    and no ad is touched.
 4. **Sync** the profile, if `syncFolder` is set.
@@ -77,7 +79,9 @@ steps still run. Any other error is a bug and ends the run with its stack.
 `storyOf` turns the report into sentences once: what the run did, and one per
 problem. `composeSummary` (the email) and `runOutputLines` (stdout, which the
 run panel shows) both use them, so the two always agree. Text from ads and APIs
-passes through `oneLine`, so it can't start a line of its own.
+passes through `oneLine` in the problem sentences and everywhere in the email,
+so it can't start a line of its own there. Two outputs of `agent:run` skip it:
+the `Kept:` lines on stdout and the failure lines on stderr.
 
 `sendMail` is a small SMTP client of our own: TLS on port 465, with the alert
 mailbox's login as sender. It sends the body as base64.
@@ -120,8 +124,9 @@ In `~/.local/state/job-agent/`:
 | `sandbox-check.json` | The CLI version that passed | The check has to pass again |
 | `logs/` | Output of scheduled runs and of a server they started | — |
 
-An invalid state file is a `CliError` that names the file: fix or delete it. Only
-an unreadable `sandbox-check.json` counts as missing instead.
+An invalid state file is a `CliError` that names the file: fix or delete it. Two
+are exceptions: an unreadable `sandbox-check.json` counts as missing, and a
+`run.lock` without a valid pid is replaced.
 
 ## Rules
 

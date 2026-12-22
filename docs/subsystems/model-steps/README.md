@@ -61,8 +61,9 @@ to turn the other reasons into open questions.
 | `invalid_result` | JSON that zod refused |
 | `ask_mismatch` | Drafting only: markers and questions don't match |
 
-An API failure also has a detail, the status and message. It is printed or
-mailed for that run and never sent to the server.
+An API failure also has a detail, the status and message, which is never sent to
+the server. `agent:evaluate` prints it for each failed attempt. `agent:run` shows
+it only beside an ad that reached `failed`; for the rest it gives a count.
 
 ## The two engines
 

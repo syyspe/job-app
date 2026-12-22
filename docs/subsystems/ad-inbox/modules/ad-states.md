@@ -1,6 +1,6 @@
 # Ad states
 
-<!-- sources: server/lib/adStates.ts server/lib/ads.ts server/lib/adDedup.ts server/lib/adValidation.ts -->
+<!-- sources: server/lib/adStates.ts server/lib/ads.ts server/lib/adDedup.ts server/lib/adValidation.ts agent/runner/lib/evaluationRun.ts agent/runner/lib/fetchOutcome.ts agent/runner/lib/handoverExpiry.ts agent/runner/lib/prescreenRun.ts agent/runner/lib/screen.ts src/lib/adStates.ts -->
 
 Up: [ad-inbox](../README.md) · Index: [content plan](../../../content-plan.md)
 
@@ -43,6 +43,10 @@ and duplicate link. The contract behind it is in
 | `title_rejected` | `ready`, `dismissed` | A hand-over; the user |
 | `failed` | `new` or `awaiting_handover` | The user's Retry |
 | | `dismissed` | The user |
+
+**Any move to `ready` may be stored as `duplicate` instead.** `enterReady` does
+that itself when it finds a match, from `awaiting_handover` and `title_rejected`
+too, without asking `TRANSITIONS`.
 
 `drafted`, `unsuitable`, `duplicate` and `dismissed` are final. The UI can only
 dismiss `suitable` and `failed` ads; `dismiss_ad` in `mcp/` can dismiss from any

@@ -58,7 +58,7 @@ automatic source's ads go straight from `new` to `ready`.
   needs an `error`, and the third attempt, counted across all steps, moves the
   ad to `failed`.
 - **The text is kept only while a later step needs it.** Entering any final
-  state, or `failed`, clears it.
+  state, `failed` or `title_rejected` clears it.
 - **A fetched page only fills an empty company or deadline**, never replaces one.
   A hand-over is the user's word, so what it names does replace the stored
   address, title and company.
@@ -100,7 +100,7 @@ The stored states are shown as four groups, in the words of the summary email:
 | Set aside | `title_rejected`, `unsuitable`, and `dismissed` by the pre-screen | —; the row says which step dropped it and why |
 
 **Everything else isn't listed at all**: ads still in progress, duplicates and
-those the user dismissed. `mcp/`'s `list_ads` shows them.
+those dismissed by the user or by expiry. `mcp/`'s `list_ads` shows them.
 
 `AdsView` owns the data. For users with agent access it also shows
 `AgentRunPanel`: Run now, Check mail, the current run's output, and otherwise

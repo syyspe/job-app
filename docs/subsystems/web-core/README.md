@@ -55,8 +55,9 @@ whether the task worked sets a flag inside it, as `onSaveAttachmentText` in
 `ApplicationsView.tsx` does.
 
 The usual pattern for a change is: call the API, then reload the whole list,
-both inside one `run`. Nothing is updated in place or cached. `useUsers`,
-`useApplications` and `useAds` each do this.
+both inside one `run`. `useUsers`, `useApplications` and `useAds` each do this
+and update nothing in place. `useAgentRuns` differs: starting a run shows the run
+from the response, and polling takes over from there.
 
 ## Toasts
 

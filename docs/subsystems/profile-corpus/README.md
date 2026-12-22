@@ -37,7 +37,7 @@ This page also covers `agent/lib/`, the two helpers all of `agent/` shares.
 3. The caller checks Ollama with `checkOllama`.
 4. `buildIndex` drops files that are gone, and skips a file whose SHA-256 and
    label haven't changed. The rest are cut into chunks of whole paragraphs, up
-   to 1500 characters, and embedded 16 at a time.
+   to 1500 characters, and embedded 16 at a time. A longer paragraph is split.
 5. The embedding model's name is stored last. A model change wipes the index
    first, so an interrupted rebuild leaves an index that search refuses.
 

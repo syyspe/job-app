@@ -1,6 +1,6 @@
 # Architecture
 
-<!-- sources: index.html server/index.ts server/app.ts server/lib/agentRunner.ts mcp/index.ts agent/lib/paths.ts agent/runner/daily-run.sh -->
+<!-- sources: index.html server/index.ts server/app.ts server/lib/agentRunner.ts mcp/index.ts agent/lib/paths.ts agent/runner/daily-run.sh agent/runner/commands/draft.ts agent/runner/commands/run.ts agent/runner/lib/dailyRun.ts agent/runner/lib/draftRun.ts -->
 
 Index: [content plan](content-plan.md)
 
@@ -106,7 +106,8 @@ The full list, with where each is declared, is in the
 | One draft | `@file agent/runner/commands/draft.ts` |
 
 In development, Vite serves the app on 5173 and proxies `/api` to 3001. In
-production, `npm start` builds the app and the API serves `dist/` itself.
+production, `npm start` builds the app and the API serves `dist/` itself. The
+favicon and the font come from `public/`, which Vite copies as it is.
 
 ## Where state and configuration live
 

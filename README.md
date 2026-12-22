@@ -847,8 +847,8 @@ git paths.
   scan finds nothing new, then an audit. Several sessions; it runs only when
   you type it.
 
-In job-app, `docs/` predates this process and has no content plan yet, so
-`doc-check.py` stops at its absence until `/document-baseline` has run.
+In job-app the baseline was written in December 2026. The stream contracts that
+predate it are kept as they were; the content plan lists them.
 
 ## Repository layout
 

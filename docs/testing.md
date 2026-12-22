@@ -1,6 +1,6 @@
 # Testing
 
-<!-- sources: vite.config.ts playwright.config.ts playwright.prod.config.ts e2e/login.ts e2e/fixtures/ -->
+<!-- sources: vite.config.ts playwright.config.ts playwright.prod.config.ts e2e/login.ts e2e/fixtures/ src/test/setupTests.ts .github/workflows/claude-review.yml -->
 
 Up: [architecture](architecture.md) · Index: [content plan](content-plan.md)
 
@@ -72,7 +72,7 @@ folder and real HTTP, with the session cookie passed by hand.
 
 `mcp/test/harness.ts` has `startHarness`: the real API on port 0 and a real
 MCP client linked in memory. `callTool`, `textOf` and `jsonOf` call a tool and
-read its answer. This is the only place `mcp/` imports `server/` code beyond
+read its answer. Only `mcp/`'s harness and tests import `server/` code beyond
 `types.ts`.
 
 ### Agent tests
