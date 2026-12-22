@@ -66,9 +66,9 @@ test('links to the ad without sending a referrer', () => {
 })
 
 test('a blanked ad reads its source and first-seen date', () => {
-  renderRow(sampleAd({ title: '', company: '' }))
+  renderRow(sampleAd({ title: '', company: '', firstSeenAt: '2026-11-01 22:30:00' }))
 
-  expect(screen.getByText('Duunitori ad · 1 Nov 2026')).toBeVisible()
+  expect(screen.getByText('Duunitori ad · 2 Nov 2026')).toBeVisible()
   expect(screen.queryByText('Untitled ad')).not.toBeInTheDocument()
 })
 
