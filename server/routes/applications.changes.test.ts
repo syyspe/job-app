@@ -209,3 +209,39 @@ test("an upload or an edited attachment since doesn't refuse the save", async ()
   expect(saved.notes).toBe('Letter sent')
   expect(saved.attachments).toHaveLength(2)
 })
+
+test('a stale from value is a 409 that names every such field, and saves nothing', async () => {
+  const application = await createApplication()
+  await sendJson('PUT', `/applications/${application.id}`, {
+    ...FIELDS,
+    dateApplied: '2026-01-15',
+    notes: 'Changed elsewhere',
+  })
+  const before = await storedApplication(application.id)
+
+  const res = await patch(application.id, {
+    notes: { from: FIELDS.notes, to: 'Typed here' },
+    role: { from: FIELDS.role, to: 'Senior Engineer' },
+    dateApplied: { from: FIELDS.dateApplied, to: '2026-01-20' },
+  })
+
+  expect(res.status).toBe(409)
+  expect(await res.json()).toMatchObject({
+    error: 'not saved, changed elsewhere: dateApplied, notes',
+  })
+  expect(await storedApplication(application.id)).toEqual(before)
+})
+
+test('a stale from value is a 409 even when the merged result breaks a rule', async () => {
+  const application = await createApplication()
+  await sendJson('PUT', `/applications/${application.id}`, {
+    ...FIELDS,
+    dateApplied: '2026-01-15',
+    status: 'applied',
+  })
+
+  const res = await patch(application.id, { dateApplied: { from: FIELDS.dateApplied, to: '' } })
+
+  expect(res.status).toBe(409)
+  expect(await res.json()).toMatchObject({ error: 'not saved, changed elsewhere: dateApplied' })
+})
