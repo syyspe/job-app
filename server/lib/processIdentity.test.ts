@@ -2,11 +2,17 @@
 import { spawn, spawnSync } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { isAlive, processIdentity } from './processIdentity.ts'
+
+// The real readFileSync, wrapped so that one test can make a read fail.
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>()
+  return { ...fs, readFileSync: vi.fn(fs.readFileSync) }
+})
 
 let root: string
 let child: ChildProcess | undefined
@@ -69,4 +75,13 @@ test('a process name with a space does not shift the start time', async () => {
   const startTime = identityOf(sleep.pid as number).split(':')[2]
 
   expect(Number(startTime)).toBeGreaterThan(0)
+})
+
+test('a read error other than a missing process is thrown, not taken for a dead one', () => {
+  const identity = identityOf(process.pid)
+  vi.mocked(readFileSync).mockImplementationOnce(() => {
+    throw Object.assign(new Error('permission denied'), { code: 'EACCES' })
+  })
+
+  expect(() => isAlive(identity)).toThrow('permission denied')
 })
