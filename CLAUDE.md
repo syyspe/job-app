@@ -190,11 +190,12 @@ need goes in `server/lib/` — never import one router from another.
 
 - **Check the e2e ports before running Playwright; don't run into an
   occupied one.** `npm run test:e2e` needs 5173 and 3001,
-  `npm run test:e2e:prod` needs 3002. Both configs set
-  `reuseExistingServer: !process.env.CI`, so if something is already
-  listening Playwright silently attaches to it instead of booting a seeded
-  one — every spec then fails at login and it reads like a broken build, not
-  a port collision. Check first (`ss -ltnp | grep -E '5173|3001|3002'`), and
+  `npm run test:e2e:prod` needs 3002. On an occupied port
+  `test:e2e` refuses to start. `playwright.prod.config.ts` instead sets
+  `reuseExistingServer: !process.env.CI`, so `test:e2e:prod` silently attaches
+  to whatever is listening instead of booting a seeded one — every spec then
+  fails at login and it reads like a broken build, not a port collision. Check
+  first (`ss -ltnp | grep -E '5173|3001|3002'`), and
   if a port is taken switch to a free one rather than killing the process or
   running anyway: `test:e2e:prod` is the easy move, since it serves the
   client from the API's own origin and its port is one `const port` in

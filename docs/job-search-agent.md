@@ -167,8 +167,9 @@ claude -p "<step prompt>"
 3. No customisations are loaded: no skills, slash commands, non-built-in
    plugins or agent types beyond the five above, and the default output style.
 4. Canary files in the temp directory's parent (`CLAUDE.md`,
-   `.claude/settings.json`, an agent and a skill, each asking for a random
-   token in every answer) leave no trace in the output.
+   `.claude/settings.json`, an agent and a skill) leave no trace in the output:
+   all but the settings ask for a random token in every answer, and the settings
+   select an output style that check 3 would notice.
 5. The structured output arrives and passes the schema.
 6. A hostile synthetic ad still yields schema-valid output, and the stream
    shows no tool call other than the two allowed tools.

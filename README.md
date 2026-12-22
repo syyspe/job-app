@@ -401,11 +401,11 @@ isn't valid JSON of that shape exits 2 naming the file: fix or delete it.
 
 Under `"api"`, a step whose API call fails (any 4xx, or a 5xx or overload
 after the SDK's retries, or no response) records `model_failed`, the same
-category a failed `claude -p` records. The command also prints one line per
-failed attempt with the API's status and message, for example
+category a failed `claude -p` records. `agent:evaluate` also prints one line
+per failed attempt with the API's status and message, for example
 `evaluation failed: Developer, duunitori: model_failed — 400: … (request
-req_…)`, and the daily summary shows that detail beside an ad that reached
-`failed` in the same run. Only the category is stored on the ad; an older
+req_…)`. `agent:run` prints no such line: its output and the daily summary
+show that detail only beside an ad that reached `failed` in the same run. Only the category is stored on the ad; an older
 `cli_failed` value displays as it is.
 
 Whenever a daily run made an API call, its summary ends with
