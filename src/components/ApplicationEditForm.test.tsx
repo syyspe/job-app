@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApplicationEditForm } from './ApplicationEditForm'
@@ -55,4 +55,46 @@ test('changing the date on a non-draft leaves its status alone', () => {
   expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue(
     'interview',
   )
+})
+
+test('a second submit while saving is ignored', async () => {
+  const user = userEvent.setup()
+  let finishSave = (_outcome: object) => {}
+  const onSave = vi.fn(() => new Promise<object>((resolve) => {
+    finishSave = resolve
+  }))
+  render(<ApplicationEditForm application={application} onSave={onSave} />)
+  const save = screen.getByRole('button', { name: 'Save' })
+
+  await user.dblClick(save)
+  expect(onSave).toHaveBeenCalledTimes(1)
+
+  await act(async () => finishSave({}))
+  await user.click(save)
+  expect(onSave).toHaveBeenCalledTimes(2)
+})
+
+test('shows the saved application', async () => {
+  const user = userEvent.setup()
+  const saved = { ...application, role: 'Staff Engineer', notes: 'Answered elsewhere' }
+  const onSave = vi.fn().mockResolvedValue({ saved })
+  render(<ApplicationEditForm application={application} onSave={onSave} />)
+  const role = screen.getByRole('textbox', { name: 'Role' })
+  const save = screen.getByRole('button', { name: 'Save' })
+
+  await user.clear(role)
+  await user.type(role, 'Staff Engineer')
+  await user.click(save)
+
+  await waitFor(() =>
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('Answered elsewhere'),
+  )
+  expect(role).toHaveValue('Staff Engineer')
+  expect(onSave).toHaveBeenLastCalledWith({ role: { from: 'Engineer', to: 'Staff Engineer' } })
+
+  await user.type(role, ' II')
+  await user.click(save)
+  expect(onSave).toHaveBeenLastCalledWith({
+    role: { from: 'Staff Engineer', to: 'Staff Engineer II' },
+  })
 })

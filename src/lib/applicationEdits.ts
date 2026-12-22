@@ -1,4 +1,13 @@
-import type { Application, ApplicationInput } from '../types.ts'
+import type { Application, ApplicationChanges, ApplicationInput } from '../types.ts'
+
+export interface ApplicationEdit {
+  /** The values the edits are made from. */
+  base: ApplicationInput
+  /** What the form shows. */
+  input: ApplicationInput
+  /** Per refused field, the value to show below it. */
+  newer: Partial<ApplicationInput>
+}
 
 export function toInput(application: Application): ApplicationInput {
   return {
@@ -10,4 +19,16 @@ export function toInput(application: Application): ApplicationInput {
     link: application.link,
     notes: application.notes,
   }
+}
+
+export function changesOf(_edit: ApplicationEdit): ApplicationChanges {
+  return {}
+}
+
+export function afterSave(
+  edit: ApplicationEdit,
+  _submitted: ApplicationInput,
+  _saved: Application,
+): ApplicationEdit {
+  return edit
 }

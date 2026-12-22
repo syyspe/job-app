@@ -86,6 +86,13 @@ export interface ApplicationInput {
   notes: string
 }
 
+export interface FieldChange {
+  from: string
+  to: string
+}
+
+export type ApplicationChanges = Partial<Record<keyof ApplicationInput, FieldChange>>
+
 export interface UserInput {
   username: string
   password: string
