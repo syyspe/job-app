@@ -1,6 +1,5 @@
-import { useState } from 'react'
-import type { FormEvent } from 'react'
 import { ROLE_LABELS } from '../lib/roles.ts'
+import { useAddForm } from '../lib/useAddForm.ts'
 import { ROLES } from '../types.ts'
 import type { Role, UserInput } from '../types.ts'
 
@@ -27,17 +26,11 @@ function RoleField({ value, onChange }: RoleFieldProps) {
 }
 
 interface UserFormProps {
-  onSubmit: (input: UserInput) => void
+  onSubmit: (input: UserInput) => Promise<boolean>
 }
 
 export function UserForm({ onSubmit }: UserFormProps) {
-  const [input, setInput] = useState<UserInput>(emptyInput)
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    onSubmit(input)
-    setInput(emptyInput)
-  }
+  const { input, setInput, handleSubmit } = useAddForm(emptyInput, onSubmit)
 
   return (
     <form onSubmit={handleSubmit}>

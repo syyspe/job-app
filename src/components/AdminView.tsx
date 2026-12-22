@@ -24,11 +24,15 @@ function useUsers(onUnauthorized: () => void) {
     void run(reload)
   }, [run])
 
-  async function change(call: () => Promise<unknown>, message: string) {
+  // `done` is set before the reload, so a failed reload still counts as done.
+  async function change(call: () => Promise<unknown>, message: string): Promise<boolean> {
+    let done = false
     await run(async () => {
       await call()
+      done = true
       await reload()
     }, message)
+    return done
   }
 
   async function handleResetPassword(id: number, password: string) {
