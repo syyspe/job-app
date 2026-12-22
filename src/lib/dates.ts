@@ -9,18 +9,20 @@ const TIME = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
 })
 
-// The time suffix forces local-time parsing; a bare date is parsed as UTC.
-function parseDate(isoDate: string): Date {
-  return new Date(`${isoDate}T00:00:00`)
-}
-
 export function formatDate(isoDate: string): string {
-  return DATE.format(parseDate(isoDate))
+  // The time suffix forces local-time parsing; a bare date is parsed as UTC.
+  return DATE.format(new Date(`${isoDate}T00:00:00`))
 }
 
-/** For a date in any format, which the API accepts: one that isn't ISO is given as it is. */
+// Parsing alone isn't enough: 2026-02-31 becomes 3 March, and 2026-01 its first day.
+function isIsoDate(text: string): boolean {
+  const parsed = new Date(`${text}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text
+}
+
+/** The API accepts any text as a date. One that isn't a valid ISO date is given as it is. */
 export function formatDateOrText(date: string): string {
-  return Number.isNaN(parseDate(date).getTime()) ? date : formatDate(date)
+  return isIsoDate(date) ? formatDate(date) : date
 }
 
 // SQLite's datetime('now') is UTC but carries no zone marker.
