@@ -5,8 +5,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  migrate,
   migrateAdFetch,
   migrateAgentRunsDraft,
+  migrateAgentRunsOwner,
   migrateApplicationArchived,
   migrateApplicationDates,
   migrateAttachmentEditedFrom,
@@ -325,4 +327,22 @@ test('migrating agent_runs twice is a no-op the second time', () => {
   expect(() => migrateAgentRunsDraft(db)).not.toThrow()
   const count = db.prepare('SELECT COUNT(*) AS n FROM agent_runs').get() as { n: number }
   expect(count.n).toBe(2)
+})
+
+test('migrating a legacy database leaves existing runs without an owner', () => {
+  createLegacyAgentRuns()
+  migrate(db)
+
+  const run = db.prepare('SELECT * FROM agent_runs WHERE id = 1').get()
+  expect(run).toMatchObject({ output: 'collected 3', owner: null })
+})
+
+test('migrating the run owner twice is a no-op the second time', () => {
+  createLegacyAgentRuns()
+  migrateAgentRunsOwner(db)
+  expect(db.prepare('SELECT * FROM agent_runs WHERE id = 1').get()).toMatchObject({ owner: null })
+  db.prepare(`UPDATE agent_runs SET owner = 'boot:1:2' WHERE id = 1`).run()
+
+  expect(() => migrateAgentRunsOwner(db)).not.toThrow()
+  expect(db.prepare('SELECT * FROM agent_runs WHERE id = 1').get()).toMatchObject({ owner: 'boot:1:2' })
 })

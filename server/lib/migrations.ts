@@ -106,6 +106,8 @@ export function migrateAgentRunsDraft(db: Database.Database): void {
   })()
 }
 
+export function migrateAgentRunsOwner(_db: Database.Database): void {}
+
 export function migrate(db: Database.Database): void {
   migrateApplicationDates(db)
   migrateApplicationArchived(db)
@@ -116,4 +118,5 @@ export function migrate(db: Database.Database): void {
   migrateAttachmentEditedFrom(db)
   migrateAdFetch(db)
   migrateAgentRunsDraft(db)
+  migrateAgentRunsOwner(db)
 }
