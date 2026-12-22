@@ -77,4 +77,12 @@ autopilot 003-late
 expect "finds the brief on origin's branch" "$out" "stop here"
 expect "setup runs before the tests" "$(cat .autopilot/runs/003-late/*/gates.jsonl)" '"output": "ready"'
 
+# --- SIGTERM while a command of the project's runs.
+fixture && set_config 's/"setup": ""/"setup": "echo $$ >..\/pid; sleep 60"/'
+terminated "$dir/pid"
+same "SIGTERM: stops" "$code" 1
+expect "SIGTERM: says who stopped it" "$out" "Stopped by the user."
+expect "SIGTERM: in run.md too" "$(cat .autopilot/runs/001-export/*/run.md)" "Stopped by the user."
+same "SIGTERM: the command is gone" "$(alive "$dir/pid")" ""
+
 finish

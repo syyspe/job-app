@@ -755,22 +755,24 @@ It needs Linux or WSL (macOS is untested), `claude` and `gh` logged in, a
 GitHub remote, and a project that is set up (`/bootstrap`, merged) with a Test
 command that passes.
 
-1. **Write the brief with Claude**, as for any piece of work (`/sdlc`), and
-   commit it on its branch, `007-csv-export` for example.
-2. **Run `/autopilot 007-csv-export`.** It checks that the brief leaves nothing
-   open that only you can decide, since nobody can be asked later.
-3. **Start the run** in a terminal of its own, from the main checkout. If
-   the brief's branch is checked out there, switch to your default branch
-   first:
+1. **Run `/autopilot add a CSV export`**, with your own words for the work.
+   Claude writes the brief with you, on a branch of its own, and settles
+   whatever only you can decide, since nobody can be asked later. For a brief
+   you have already (from `/sdlc`), `/autopilot 007-csv-export` checks it.
+2. **Say yes when it offers to start the run.** The run goes on in the
+   background of that session, which tells you when a stage changes or a check
+   fails, and helps you on if the run stops. Keep the session open.
+
+   Or say no, and start it yourself in a terminal, from the main checkout.
+   Ctrl-C stops it cleanly:
 
    ```
-   git switch main
    python3 .claude/autopilot/run.py 007-csv-export
    ```
 
-   It works in a worktree beside your checkout, so you can go on working.
-   Ctrl-C stops it cleanly.
-4. **Read the PR**, its Assumptions first: those are the decisions made
+   Either way it works in a worktree beside your checkout, so you can go on
+   working.
+3. **Read the PR**, its Assumptions first: those are the decisions made
    without you. Then open its proof page, `.autopilot/proof/007-csv-export.html`:
    the change running, as the plan said it would be shown. For a command-line
    tool that's commands and their output; for a web UI, with an `E2E:`
@@ -845,7 +847,7 @@ predate it are kept as they were; the content plan lists them.
 | `.claude/skills/document/` | 4 | `/document` — keeps `docs/` in step with the code; templates and `doc-check.py` |
 | `.claude/skills/document-baseline/` | — | `/document-baseline` — documents an existing codebase; only when asked |
 | `.claude/autopilot/` | 2–4 | The autopilot: runs a committed brief to a draft PR unattended |
-| `.claude/skills/autopilot/` | 1 | `/autopilot` — checks a brief before an unattended run, helps with one that stopped |
+| `.claude/skills/autopilot/` | 1 | `/autopilot` — writes or checks a brief for an unattended run, starts it, helps with one that stopped |
 | `.claude/hooks/` | 3, 4 | Deterministic guardrails and approval gates |
 | `.claude/agents/` | 2–4 | Subagents for repeated tasks (verification, docs audit), and the autopilot's agents |
 | `.claude/settings.json` | all | Wires hooks into tool events |

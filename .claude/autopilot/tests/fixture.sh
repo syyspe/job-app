@@ -160,6 +160,20 @@ autopilot() {
   code=$?
 }
 
+# terminated <file>: a run that gets SIGTERM once the file is there, as when
+# Claude Code stops a background task. Sets out and code.
+terminated() {
+  FAKE_DIR="$fake" CLAUDE_CONFIG_DIR="$dir/claude" FAKE_REPLAY=interrupted FAKE_DEAF=1 \
+    python3 .claude/autopilot/run.py 001-export >"$dir/out" 2>&1 &
+  until [ -e "$1" ] || ! kill -0 $! 2>/dev/null; do sleep 0.05; done
+  kill -TERM $!
+  wait $!
+  code=$? out=$(cat "$dir/out")
+}
+
+# alive <file with a pid>: whether that process still runs.
+alive() { kill -0 "$(cat "$1")" 2>/dev/null && echo alive; }
+
 P=plans/001-export.plan.md
 subjects() { git -C "$work" log --reverse --format=%s main..HEAD | paste -sd '|'; }
 patch() { cat .autopilot/runs/001-export/*/set-aside.patch; }

@@ -74,8 +74,9 @@ Why the process is shaped this way: `session-economy.md` in this directory.
 
 **Unattended.** The autopilot can take a stream from its committed brief to a
 draft PR by itself, in the same stages and with the same artifacts. The
-`autopilot` skill checks the brief and gives the command. Offer it when the
-user asks for it, not at every handoff.
+`autopilot` skill writes a brief meant for it from the start (`/autopilot
+<what to build>`), or checks one that exists, and starts the run. Offer it when
+the user asks for it, not at every handoff.
 
 ## Work out where you are
 

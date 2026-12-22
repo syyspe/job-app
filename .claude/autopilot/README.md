@@ -45,6 +45,21 @@ run directory is a log, never state. One consequence: a passed plan check
 isn't recorded anywhere, so it runs again until code has landed on the plan.
 Verify and review run again on every run for the same reason.
 
+## Started from a session, or in a terminal
+
+`/autopilot` offers to start the run as a background task of its session. The
+run is the same one: the session only reads its output, through `updates.py`,
+which prints a line when the stage changes and each failed gate. When the run
+ends, the session passes on what is left to do, or settles why it stopped.
+
+There are two ways to stop a run:
+
+- **Ctrl-C** interrupts the agent and waits up to 30 seconds for its result, so
+  the turn's cost is logged.
+- **SIGTERM**, which Claude Code sends to stop a background task, kills the
+  agent at once, because SIGKILL follows (fact 31). `run.md` is written, but
+  the cut-off turn has only its tokens, no cost.
+
 ## Gates inside a stage: stop, check, resume
 
 A session ends its turn at each checkpoint. The runner checks, then resumes
@@ -477,6 +492,12 @@ Facts 28 to 30 are from 2026-12-18, with npm 11.19.0.
     others), which it makes to keep those paths read-only. On SIGTERM it
     removes them, and the command dies with it even if it ignores the
     signal. **But it then exits 0**, as if the command had passed.
+31. **Stopping a background task of Claude Code sends SIGTERM, and SIGKILL
+    about 1.4 seconds later.** The processes it started are gone then too, also
+    those in a session of their own. A program started with `&` in a script ignores
+    SIGINT, so that can't be relied on there.
+32. `claude -p` works when it is started from inside a session: it starts,
+    resumes and keeps its transcript as from a terminal.
 
 ## Decisions
 
@@ -496,6 +517,6 @@ Facts 28 to 30 are from 2026-12-18, with npm 11.19.0.
   shared daily budget.
 - Waiting out a usage window and continuing on its own.
 - Following up after the PR opens: CI failures, review comments, conflicts.
-- A notification when a run ends.
+- A notification when a run started in a terminal ends.
 - Comparing runs over time: cost per stream, which gates fail most.
-- Agents drafting briefs.
+- Agents drafting briefs without the user.

@@ -12,7 +12,8 @@ and the three worth keeping on every project. The others aren't policy — they 
 `bootstrap/` (one-time project setup), `worktree/` (parallel work streams),
 `review/` (`/review` — Stage 4's default local pass against
 `REVIEW.md`, run inline instead of fanning out into subagents),
-`autopilot/` (`/autopilot` — checks a brief before an unattended run),
+`autopilot/` (`/autopilot` — writes or checks a brief for an unattended run, and
+starts it),
 `skeleton-update/` (`/skeleton-update` — takes the project to a newer
 skeleton version, from `.claude/skeleton.json`),
 `document/` (`/document` — keeps `docs/` in step with the code, Stage 4's

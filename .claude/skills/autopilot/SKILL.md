@@ -1,34 +1,57 @@
 ---
 name: autopilot
-description: Use when the user wants a brief or a planned stream built unattended by the autopilot, asks whether a brief is ready for it, or asks why an autopilot run stopped and how to continue. Also user-invocable as /autopilot <slug>. Checks that the brief can be built without anyone to ask, and gives the command that starts the run.
+description: Use when the user wants something built unattended by the autopilot - a new piece of work to write a brief for, or an existing brief or planned stream - or asks whether a brief is ready for it, or why an autopilot run stopped and how to continue. Also user-invocable as /autopilot <what to build> or /autopilot <slug>. Writes the brief with the user so that it can be built without anyone to ask, or checks one that exists, then offers to start the run and follows it.
 ---
 
 # Hand a brief to the autopilot
 
 `.claude/autopilot/run.py` takes a committed brief to an open draft PR with no
-person in the loop. You check the brief first, because nobody can be asked
-afterwards. You don't start the run yourself unless the user asks you to: it
-spends their money or usage window.
+person in the loop. Everything that needs the user is settled in the brief
+first, because nobody can be asked afterwards. A run spends the user's money
+or usage window: never start one without a yes to that run.
 
-## 1. Find the stream
+## 1. Find the stream, or start one
 
-The slug is the argument, or the current branch, or else ask: `bash
-.claude/skills/sdlc/streams.sh` lists the streams. No brief yet? Write it with
-the user first (`.claude/skills/sdlc/stages/1-brief.md`). The autopilot never
-writes one.
+- **A slug** (`007-csv-export`), or no argument on a stream's branch: that
+  stream. With a committed brief, go to 3. Without one, write it as in 2, on
+  that branch.
+- **Anything else**: a new brief, about what the user typed if they typed
+  something. `bash .claude/skills/sdlc/streams.sh` lists the streams; if one
+  of its not-started briefs is this work, offer that one instead.
 
-## 2. Check that the brief is ready
+## 2. Write a new brief
 
-Read the brief, `CLAUDE.md` and the code the brief touches. Report only what
-isn't right:
+1. **The branch.** Work in the main checkout, on the default branch, with
+   nothing uncommitted but `.claude/autopilot/config.json`. If it's otherwise,
+   say what's in the way and ask. Take the next number and agree the slug, as
+   the `sdlc` skill says, then
+   `git checkout --no-track -b <slug> origin/HEAD`.
+2. **The interview.** `.claude/skills/sdlc/stages/1-brief.md`, except its
+   handoff. Read `CLAUDE.md` and the code the work touches first, and hold
+   each answer against the list in 3 as it comes: ask on until a "done" item
+   can be checked and a decision is made. If the work turns out not to suit
+   the autopilot, say so at once and offer the regular process: the same
+   branch and brief, with `/sdlc`.
+3. **Open questions.** Go through them with the user. Each gets an answer, in
+   the section it belongs to, or stays as `Left to the planner: <question>`,
+   for one where any sensible answer will do.
+4. **The project**, as in 4, so that nothing is left to do after the commit.
+5. **Commit the brief alone**: `git add brief/<slug>.md`. It has met the list
+   in 3 already, so don't check it again. Go to 5.
+
+## 3. Check that the brief is ready
+
+For a brief that exists, read it, `CLAUDE.md` and the code it touches. Report
+only what isn't right:
 
 - **Each item of "What done looks like" can be checked.** Someone who only has
   the result can say yes or no. "Fast" or "handles errors well" can't be
   checked; "exits 1 and says which line" can.
 - **No decision is left that only the user can make.** The planner settles an
-  open question itself if one answer is clearly better, and otherwise stops
-  the run. For each open question, and each gap you see, ask: would a wrong
-  guess mean building the wrong thing? If so, the user answers it now.
+  open question itself if one answer is clearly better, or if it's marked
+  `Left to the planner:`, and otherwise stops the run. For each open question,
+  and each gap you see, ask: would a wrong guess mean building the wrong
+  thing? If so, the user answers it now.
 - **It fits one PR.** Two features that could merge separately are two briefs.
 - **It doesn't need files the autopilot may not change:** `.claude/`,
   `.github/`, `REVIEW.md`, or the Test, Lint and E2E commands in `CLAUDE.md`. Such
@@ -42,7 +65,7 @@ isn't right:
 Fix what the user agrees to in the brief, and commit it. The autopilot reads
 only commits.
 
-## 3. Check the project, once
+## 4. Check the project, once
 
 - `CLAUDE.md` has a real Test command, in backticks on the `- Test:` line.
 - `.claude/autopilot/config.json`: `setup` installs the dependencies in a fresh
@@ -111,27 +134,67 @@ Either way, the change is left uncommitted in this checkout, which is where
 PR, so the choice holds for everyone. Once it's committed with `true`, a
 teammate's run without the tools stops and says what to install.
 
-## 4. Give the command
+## 5. Offer to start the run
 
-From the main checkout, in a terminal of its own, since it runs for minutes to
-hours:
+If the stream's branch is checked out in the main checkout, switch that to the
+default branch first: the autopilot works in a worktree beside the checkout.
+Then ask, as its own question, with `run.usd` from `config.json`:
+
+> The brief is ready. Start the autopilot on `<slug>` now? It works for
+> minutes to hours, costs at most <usd> USD, and ends in a draft PR for you to
+> read. I'd run it in the background here and tell you how it goes. This
+> session has to stay open.
+
+**On no**, give the command, for a terminal of its own, from the main checkout:
 
 ```
 python3 .claude/autopilot/run.py <slug>
 ```
 
-If the stream's branch is checked out there, switch to the default branch
-first: the autopilot works in a worktree beside the checkout. Say what it may
-cost at most (`run.usd` in `config.json`) and that it ends in a draft PR for
-the user to read, with a proof page at `.autopilot/proof/<slug>.html`, and
-the steps left to the user, from trying the change to removing the worktree.
-Or it stops and says why.
+It ends in the same PR and prints the steps left to the user, or it stops and
+says why.
+
+**On yes:**
+
+1. Run that command with the Bash tool, in the background, from the main
+   checkout. Not under Monitor: that ends after a while, and the run with it.
+2. If there is a Monitor tool, follow the task's output file with it, for the
+   30 minutes it allows:
+   `python3 .claude/autopilot/updates.py <the task's output file>`.
+   If it expires while the run goes on, start it again.
+3. Tell the user how to stop the run: ask you to, or stop the background
+   task. The same command continues it.
+
+### While it runs
+
+Pass each update on in one short line. A failed gate is normal: the runner
+sends it back to the agent, and stops by itself if that doesn't help. Change
+nothing in the stream meanwhile, neither its worktree nor its branch. The user
+can go on with other work here.
+
+### When it ends
+
+Stop the Monitor if it's still going, and read the end of the output. By the
+exit code:
+
+- **0**: the PR is open. Give its address, the plan's Assumptions in a line
+  each (`git show <slug>:plans/<slug>.plan.md`), since those are the decisions
+  made without the user, and the next steps as printed, from trying the
+  change to removing the worktree. The proof page is
+  `.autopilot/proof/<slug>.html`.
+- **1**: it stopped. Go on with the next section, unless the user stopped it.
+- **2**: it didn't start. The output says what to settle, most often in
+  `config.json`.
 
 ## When a run stopped
 
 Read the newest `.autopilot/runs/<slug>/*/run.md`, then the last lines of
-`gates.jsonl` next to it. The same command continues from the last commit that
-passed its gates, once the cause is gone:
+`gates.jsonl` next to it. Say why it stopped, and settle that with the user.
+An answer goes into the brief or the plan, committed on the stream's branch, in
+its worktree if it has one. The same command then continues from the last
+commit that passed its gates. Ask before starting it again, as in 5.
+
+What to do depends on the cause:
 
 | It says | Do |
 |---|---|

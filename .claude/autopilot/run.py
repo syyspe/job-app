@@ -10,6 +10,7 @@ continues from the last commit.
 
 import fcntl
 import re
+import signal
 import sys
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -26,7 +27,7 @@ from preflight import preflight
 from repo import Repo
 from sandbox import Sandbox
 from session import Run
-from shell import Stopped
+from shell import Stopped, Terminated
 from ship import ship
 from summary import write_run_summary
 from sync import sync
@@ -113,6 +114,13 @@ def brief_to_pr(job):
     return ship(job, docs_stage(job))
 
 
+def terminate(*_):
+    """On SIGTERM, which Claude Code sends to stop a background task. Only the
+    first counts: another must not cut off the run's ending."""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise Terminated
+
+
 def main(args):
     if len(args) != 1 or not re.fullmatch(r"[0-9]{3}-[A-Za-z0-9._-]+", args[0]):
         print("usage: python3 .claude/autopilot/run.py <slug, like 007-csv-export>", file=sys.stderr)
@@ -125,6 +133,7 @@ def main(args):
     if "sandbox" not in settings:
         print(UNDECIDED.format(slug=args[0]), file=sys.stderr)
         return 2
+    signal.signal(signal.SIGTERM, terminate)
     try:
         execute(args[0], settings)
     except Stopped as stop:
