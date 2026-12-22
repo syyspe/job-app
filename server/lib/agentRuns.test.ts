@@ -12,6 +12,7 @@ import type { AgentRun } from '../types.ts'
 import { createRunnerSpawner } from './agentRunner.ts'
 import { closeInterruptedRuns, currentRun, recentRuns, startRun } from './agentRuns.ts'
 import { createLogger } from './logger.ts'
+import { processIdentity } from './processIdentity.ts'
 import { seedUser } from './seed.ts'
 
 let root: string
@@ -48,6 +49,13 @@ test('a started run is current, with no finish and no output yet', () => {
   expect(run).toEqual({ id: run.id, kind: 'run', adId: null, startedAt: expect.any(String), finishedAt: null, exitCode: null, output: '' })
   expect(new Date(run.startedAt).toISOString()).toBe(run.startedAt)
   expect(currentRun(db)).toEqual(run)
+})
+
+test('a started run is owned by this server process', () => {
+  const run = start()
+
+  const row = db.prepare('SELECT owner FROM agent_runs WHERE id = ?').get(run.id)
+  expect(row).toEqual({ owner: processIdentity(process.pid) })
 })
 
 test('lines from stdout and stderr are appended as they arrive', async () => {
