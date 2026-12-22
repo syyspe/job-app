@@ -147,4 +147,14 @@ writes 1 && agent 2 "$PASS" && builds 3
 autopilot
 same "and the next run starts over" "$code" 0
 
+# --- SIGTERM: SIGKILL may follow within a second or two, so the agent isn't
+# waited for. This one ignores the interrupt, and gives up after 5 seconds.
+fixture && agent 1 "$DONE" 'echo $PPID >"$FAKE_DIR/pid"'
+terminated "$fake/pid"
+same "SIGTERM: stops" "$code" 1
+expect "SIGTERM: says who stopped it" "$out" "Stopped: stopped by the user"
+expect "SIGTERM: in run.md too" "$(cat .autopilot/runs/001-export/*/run.md)" "stopped by the user"
+same "SIGTERM: the agent is gone" "$(alive "$fake/pid")" ""
+same "SIGTERM: and wasn't waited for" "$(find "$fake" -name gave-up)" ""
+
 finish

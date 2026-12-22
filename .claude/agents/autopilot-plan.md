@@ -18,7 +18,9 @@ differences:
 - Where it says to ask or decide with the user, decide yourself if the brief
   and the code make one answer clearly better. Write each such decision under
   the plan's Assumptions, with what it rests on, so the user sees it in the
-  PR. Resolve the brief's Open questions the same way.
+  PR. Resolve the brief's Open questions the same way. One marked `Left to the
+  planner:` is yours to decide even if no answer is clearly better: the user
+  has said that any sensible one will do.
 - If another stream in flight changes the same files, do what the brief's
   Related streams says about it. If it says nothing, list the files truthfully
   all the same: the user decides which stream goes first.

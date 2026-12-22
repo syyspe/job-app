@@ -63,6 +63,10 @@ class Stopped(Exception):
     """The run can't go on. The message tells the user why."""
 
 
+class Terminated(KeyboardInterrupt):
+    """The user's stop, by SIGTERM. SIGKILL may follow within two seconds."""
+
+
 def run_program(command, cwd):
     """Runs a program given as a list. Returns the CompletedProcess."""
     return subprocess.run(

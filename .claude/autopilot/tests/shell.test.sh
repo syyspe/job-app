@@ -38,9 +38,6 @@ PY
 }
 SOON="shell.COMMAND_MINUTES = 0.02"
 
-# alive <file with a pid>: whether that process still runs.
-alive() { kill -0 "$(cat "$1")" 2>/dev/null && echo alive; }
-
 for sandbox in on off; do
   runs $sandbox 'echo hello; echo oops >&2; exit 3'
   same "$sandbox: exit code" "$code" 3

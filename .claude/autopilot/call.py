@@ -10,6 +10,7 @@ import time
 from datetime import datetime
 from threading import Timer
 
+from shell import Terminated
 from usage import SYNTHETIC, limit_tokens
 
 # An interrupted session gets this long to send its result before it is killed.
@@ -60,6 +61,9 @@ class Call:
     def follow_until_exit(self, log):
         try:
             self.follow(log)
+        except Terminated:  # no time to wait for its result
+            self.stopped = "interrupted"
+            self.kill()
         except KeyboardInterrupt:
             self.stopped = None  # the user's stop outranks a limit's
             self.stop("interrupted")
