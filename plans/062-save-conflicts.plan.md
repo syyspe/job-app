@@ -251,6 +251,10 @@ Applied, and the date is still cleared.
   the form shows both, and the user saves what it shows.
 - Save with no edits sends `{}` and shows "Application saved" as today — the
   form then picks up the current application.
+- The newer value of a date assumes `YYYY-MM-DD`, as the list row's deadline
+  already does — the API doesn't check the format, and `formatDate` throws on
+  anything else, which would take the screen down. Checking dates where they
+  enter the API is a change of its own.
 - `PATCH` carries the old and new notes, so notes over about 50 kB reach the
   100 kB JSON limit, where the `PUT` allowed twice that. The result is the 413
   message with the text kept. Accepted: such notes are unlikely, and

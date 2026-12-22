@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ApplicationFields } from './ApplicationFields.tsx'
-import { afterSave, changesOf, toInput } from '../lib/applicationEdits.ts'
+import { afterRefusal, afterSave, changesOf, toInput } from '../lib/applicationEdits.ts'
 import type { ApplicationEdit, SaveOutcome } from '../lib/applicationEdits.ts'
 import type { Application, ApplicationChanges, ApplicationInput } from '../types.ts'
 
@@ -36,14 +36,15 @@ export function ApplicationEditForm({
     event.preventDefault()
     if (saving.current) return
     saving.current = true
-    const { saved } = await onSave(changesOf(edit))
+    const { saved, latest } = await onSave(changesOf(edit))
     saving.current = false
     if (saved) setEdit((current) => afterSave(current, edit.input, saved))
+    if (latest) setEdit((current) => afterRefusal(current, latest))
   }
 
   return (
     <form onSubmit={handleSubmit}>
-      <ApplicationFields input={edit.input} onChange={handleChange} />
+      <ApplicationFields input={edit.input} newer={edit.newer} onChange={handleChange} />
       {children}
       <div className="form-actions">
         <button type="submit" className="button button-primary">

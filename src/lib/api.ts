@@ -21,6 +21,9 @@ export class UnauthorizedError extends Error {
   }
 }
 
+/** The server answered, and refused. */
+export class ApiError extends Error {}
+
 async function checkOk(response: Response): Promise<Response> {
   if (response.status === 401) {
     throw new UnauthorizedError()
@@ -31,7 +34,7 @@ async function checkOk(response: Response): Promise<Response> {
       body && typeof body === 'object' && 'error' in body
         ? String((body as { error: unknown }).error)
         : response.statusText
-    throw new Error(message)
+    throw new ApiError(message)
   }
   return response
 }

@@ -5,6 +5,7 @@ import { ApplicationSort } from './ApplicationSort.tsx'
 import { ArchivedToggle } from './ArchivedToggle.tsx'
 import { Pagination } from './Pagination.tsx'
 import {
+  ApiError,
   createApplication,
   deleteApplication,
   deleteAttachment,
@@ -55,14 +56,28 @@ function changeHandlers(change: Change) {
 }
 
 // Reports back to the edit form. `saved` is set before the reload, so a failed
-// reload doesn't leave the form on its old base.
+// reload doesn't leave the form on its old base. After a refusal, `latest` goes to
+// the form alone: a new list could move the open row off the page, and its typed
+// text with it.
 function saveHandler(run: Run, reload: () => Promise<void>) {
   return async (id: number, changes: ApplicationChanges): Promise<SaveOutcome> => {
     const outcome: SaveOutcome = {}
+    let refused = false
     await run(async () => {
-      outcome.saved = await saveApplicationChanges(id, changes)
+      try {
+        outcome.saved = await saveApplicationChanges(id, changes)
+      } catch (error) {
+        refused = error instanceof ApiError
+        throw error
+      }
       await reload()
     }, 'Application saved')
+    if (refused) {
+      await run(async () => {
+        const applications = await listApplications()
+        outcome.latest = applications.find((application) => application.id === id)
+      })
+    }
     return outcome
   }
 }

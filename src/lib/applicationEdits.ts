@@ -12,6 +12,8 @@ export interface ApplicationEdit {
 export interface SaveOutcome {
   /** The application as saved, if the save went through. */
   saved?: Application
+  /** The application as it is now, if the save was refused. */
+  latest?: Application
 }
 
 type Field = keyof ApplicationInput
@@ -71,6 +73,16 @@ export function afterSave(
   }
 }
 
-export function afterRefusal(edit: ApplicationEdit, _latest: Application): ApplicationEdit {
-  return edit
+/** The next save counts as made against `latest`, which `newer` puts on show. */
+export function afterRefusal(edit: ApplicationEdit, latest: Application): ApplicationEdit {
+  const current = toInput(latest)
+  const edited = differingFields(edit.base, edit.input)
+  const newerFields = edited.filter(
+    (field) => current[field] !== edit.base[field] || field in edit.newer,
+  )
+  return {
+    base: current,
+    input: { ...current, ...pick(edit.input, edited) },
+    newer: pick(current, newerFields),
+  }
 }
