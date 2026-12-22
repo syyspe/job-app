@@ -47,7 +47,7 @@ git's pathspec rules. Binary files are never counted, whatever they're named.
 ```inventory
 include: agent/ mcp/ server/ src/ index.html
 exclude: *.test.ts *.test.tsx agent/test/ mcp/test/ server/test/ src/test/ agent/runner/lib/sources/fixtures/
-open: agent/ mcp/ server/ src/ index.html
+open: agent/ mcp/ server/index.ts server/app.ts server/seed.ts server/lib/ server/middleware/ server/routes/ src/*.css src/App.tsx src/main.tsx src/components/ src/lib/
 ```
 
 - `include` — where the product's own source lives.
@@ -108,9 +108,9 @@ keep by hand.
 
 | Doc | Status | Covers |
 |---|---|---|
-| [architecture](architecture.md) | In progress | Where to look, parts, how they talk, entry points. Today's file predates this plan: see "Replacing the old architecture page" |
-| [data-model](data-model.md) | Planned | Tables, row and domain types, the two hand-kept type copies |
-| [testing](testing.md) | Planned | Where each kind of test lives, helpers and fakes, how to run them, port limits |
+| [architecture](architecture.md) | In progress | Where to look, parts, how they talk, entry points. The page is written; old text still to be moved sits below it: see "Replacing the old architecture page" |
+| [data-model](data-model.md) | Done | Tables, row and domain types, the two hand-kept type copies |
+| [testing](testing.md) | Done | Where each kind of test lives, helpers and fakes, how to run them, port limits |
 
 ### Tier 2 — subsystems (`docs/subsystems/<name>/`)
 
@@ -133,7 +133,7 @@ Candidates. Pass 2 confirms each or drops it.
 
 | Doc | Status | Covers |
 |---|---|---|
-| [migrations](subsystems/api-core/modules/migrations.md) | Planned | Startup migrations: order, and the table rebuilds SQLite forces |
+| [migrations](subsystems/api-core/modules/migrations.md) | Planned | Startup migrations: order, and the table rebuilds SQLite forces, including the seed's own, whose copy of `applications` lacks `archived` |
 | [markdown-edits](subsystems/applications/modules/markdown-edits.md) | Planned | Edited copies of `.md` attachments, and `[[ASK:qN]]` answers |
 | [ad-states](subsystems/ad-inbox/modules/ad-states.md) | Planned | Transitions, attempts, duplicates, and when stored text is cleared |
 | [sandbox](subsystems/model-steps/modules/sandbox.md) | Planned | How `claude -p` is confined, and the check that proves it |
@@ -156,7 +156,7 @@ link to them instead of restating them.
 
 ### Generation order
 
-1. Tier 1: `architecture`, `data-model`, `testing`.
+1. Tier 1: `architecture`, `data-model`, `testing`. Written.
 2. Tier 2, shared areas first: `api-core`, `web-core`, `accounts`,
    `applications`, `ad-inbox`, `mcp`, `profile-corpus`, `ad-sources`,
    `model-steps`, `runner`.
@@ -169,9 +169,12 @@ one line. When a page is written these become its `sources`: delete its line
 here and narrow `open` to what is left. Tier 3 pages describe files that stay
 in their parent's line.
 
+A page's `sources` may also name a file another page is home to, when it
+makes claims about it. `architecture.md` does this for the entry files, so
+`doc-check` counts those as covered already. They stay in `open` and in the
+lines below until their own page is written.
+
 ```planned-scope
-architecture: index.html
-data-model: server/db/ server/models/ server/types.ts src/types.ts
 api-core: server/index.ts server/app.ts server/middleware/contentType.ts server/middleware/errors.ts server/middleware/requestLogging.ts server/routes/config.ts server/lib/config.ts server/lib/httpError.ts server/lib/logger.ts server/lib/migrations.ts
 web-core: src/main.tsx src/App.tsx src/App.css src/index.css src/components/NavBar.tsx src/components/ToastHost.tsx src/components/ToastProvider.tsx src/lib/api.ts src/lib/apiAction.ts src/lib/toast.ts src/lib/dates.ts src/components/Pagination.tsx src/lib/paging.ts
 accounts: server/seed.ts server/lib/seed.ts server/lib/users.ts server/lib/passwords.ts server/lib/cookies.ts server/middleware/auth.ts server/routes/auth.ts server/routes/users.ts src/admin.css src/components/LoginForm.tsx src/components/AdminView.tsx src/components/User*.tsx src/lib/roles.ts
@@ -186,11 +189,12 @@ runner: agent/runner/daily-run.sh agent/runner/commands/run.ts agent/runner/comm
 
 ### Replacing the old architecture page
 
-The current `architecture.md` is a file-by-file reference from before this
-plan. It stays whole until its detail has a home: Pass 2 writes the new Tier 1
-page above the old text, moves each old section into the subsystem page that
-takes it over, re-read against the code, and deletes the section in that same
-commit. Nothing is dropped only because it was long.
+The lower half of `architecture.md`, "Old reference, being moved", is a
+file-by-file reference from before this plan. When a subsystem page is
+written, move the old text it takes over into it, re-read against the code,
+and delete that text in the same commit. Nothing is dropped only because it
+was long. When the last of it is gone, delete the heading too and set the row
+to Done.
 
 Two files outside `docs/` change when the baseline ships: `CLAUDE.md`'s
 Architecture section, which still says there is no content plan, and any
@@ -233,3 +237,4 @@ the baseline, audits, larger restructurings.
 | Date | Branch | What changed | doc-check |
 |---|---|---|---|
 | 2026-12-22 | `docs-baseline` | Pass 1: inventory and plan; the stream contracts indexed as they are | exit 0; 0/172 covered, 172 in open areas; 5 docs |
+| 2026-12-22 | `docs-baseline` | Pass 2, Tier 1: `data-model` and `testing` written; `architecture` written above its old text, minus the parts the two new pages took over. No rows added or removed | exit 0; 15/172 covered, 157 more in open areas; 7 docs |

@@ -1,18 +1,147 @@
-# Architecture reference
+# Architecture
 
-The file-by-file detail, kept out of `CLAUDE.md` so it isn't re-read into
-every session. `CLAUDE.md` holds what's needed to work here — the top-level
-directory map, the invariants that aren't visible from the tree, and where
-new code goes. This file is the long version: what each module is for, for
-when you're new to a corner of the tree or deciding whether something already
-exists.
+<!-- sources: index.html server/index.ts server/app.ts server/lib/agentRunner.ts mcp/index.ts agent/lib/paths.ts agent/runner/daily-run.sh -->
 
-**`CLAUDE.md` is authoritative for rules; this file is descriptive.** It
-lists what's there today and will drift as code lands. If the two disagree
-about a rule, `CLAUDE.md` wins. If this file describes something that no
-longer exists, fix it or delete the line — don't preserve it.
+Index: [content plan](content-plan.md)
 
-## `src/` — the React app
+## Purpose
+
+job-app tracks one person's job applications and their documents, with
+separate logins for anyone else on the same server. A job search agent feeds
+it: it reads alert emails, picks out promising ads with Claude, and drafts
+applications on request. The user edits and sends every application: nothing
+here applies for a job.
+
+## Where to look
+
+| Task or question | Read | Code |
+|---|---|---|
+| Add or change an API route, error or log line | [api-core](subsystems/api-core/README.md) | `server/app.ts`, `server/routes/` |
+| Add a column or change a type | [data-model](data-model.md) | `server/db/`, `server/models/` |
+| Applications, attachments, a draft's questions | [applications](subsystems/applications/README.md) | `server/routes/{applications,attachments,questions}.ts`, `src/components/Application*` |
+| The ad inbox, or runs started from it | [ad-inbox](subsystems/ad-inbox/README.md) | `server/lib/ads.ts`, `server/lib/agentRuns.ts`, `src/components/AdsView.tsx` |
+| Login, users, roles, agent access | [accounts](subsystems/accounts/README.md) | `server/middleware/auth.ts`, `src/components/AdminView.tsx` |
+| Page frame, styling, toasts, calls to the API | [web-core](subsystems/web-core/README.md) | `src/App.tsx`, `src/index.css`, `src/lib/api.ts` |
+| Tools Claude Desktop can call | [mcp](subsystems/mcp/README.md) | `mcp/tools/` |
+| The daily run, its config or its summary email | [runner](subsystems/runner/README.md) | `agent/runner/lib/dailyRun.ts` |
+| A job site or its alert emails | [ad-sources](subsystems/ad-sources/README.md) | `agent/runner/lib/sources/` |
+| Prompts, models, spend, the sandbox | [model-steps](subsystems/model-steps/README.md) | `agent/runner/lib/engine.ts`, `agent/runner/prompts/` |
+| What the agent knows about the user | [profile-corpus](subsystems/profile-corpus/README.md) | `agent/profile/` |
+| Write or run a test | [testing](testing.md) | — |
+| Set something up or run a command | [README](../README.md) | `package.json` |
+| Why the agent is built this way | [job-search-agent](job-search-agent.md), [in-app-agent](in-app-agent.md) | — |
+
+## Parts
+
+| Part | What it is | Why it is separate |
+|---|---|---|
+| `src/` | The React app | Runs in the browser |
+| `server/` | The Express API. In production it also serves the built app | The only part that opens the database and the uploads folder |
+| `mcp/` | An MCP server on stdio, for Claude Desktop | Started by Claude Desktop, with its own login to the API |
+| `agent/runner/` | The job search agent's commands | Holds the mail, job-app and API credentials |
+| `agent/profile/` | A search index of the user's own CVs and letters | It is what a model step can reach, so it holds no job-app credentials |
+
+## How the parts talk
+
+```text
+ browser (src/) ──────┐
+ Claude Desktop       │ HTTP /api, session cookie
+   └ stdio ─ mcp/ ────┼────────────► server/ ──► SQLite, uploads/
+ agent/runner/ ───────┘                │
+      ▲                                │ spawns runner commands by path
+      └────────────────────────────────┘
+
+ agent/runner/ ──► alert mailbox (IMAP), summary mail (SMTP), job sites (HTTP)
+              ──► Claude: `claude -p`, or the Claude API
+              ──► agent/profile/ ──► index file, Ollama on the LAN
+```
+
+- **Everything goes through the API.** The browser, `mcp/` and the runner each
+  log in and send the session cookie. None of them opens the database.
+- **The server starts runner commands** for the UI's run buttons
+  (`@file server/lib/agentRunner.ts`): a fixed script per kind, no shell, and
+  an allowlist of environment variables. The only request value on the command
+  line is a draft's ad id.
+- **A model step's only tool is `search_profile`.** Under `claude -p` that is
+  the MCP server in `agent/profile/`; on the Claude API the runner answers it
+  in-process.
+
+**Imports.** `server/`, `src/` and `agent/` import none of the other parts.
+`mcp/` imports `server/types.ts` only. `agent/runner/` may import
+`agent/profile/` and `agent/lib/`, never the reverse. The commands that check
+this are in the content plan, "Project-specific checks".
+
+## One ad, end to end
+
+1. `agent:run` starts, from Windows Task Scheduler through
+   `@file agent/runner/daily-run.sh` or from the inbox's "Run now".
+2. It reads new alert emails. The matching connector turns each into ads, and
+   `POST /api/ads` stores them as `new`, or as `duplicate`.
+3. Title rules reject some. Claude pre-screens the rest from the title,
+   company, location and deadline, and unpromising ones are dismissed.
+4. The runner fetches the pages it may fetch, and the ad becomes `ready`.
+   Claude evaluates the text: `suitable` or `unsuitable`.
+5. One summary email lists what was kept. The daily run ends here.
+6. The user clicks Draft. `POST /api/agent/runs` spawns `agent:draft`, which
+   has `claude -p` write a cover letter and CV and posts them to
+   `/api/ads/:id/draft`.
+7. In one transaction the server creates an application with status `draft`,
+   attaches the three files and marks the ad `drafted`.
+8. The user answers the draft's open questions in the UI or through Claude
+   Desktop, edits it, and sends it themselves.
+
+The step functions are in `agent/runner/lib/dailyRun.ts` and `draftRun.ts`.
+
+## Entry points
+
+The full list, with where each is declared, is in the
+[content plan](content-plan.md#entry-points). The main ones:
+
+| Runs as | Starts at |
+|---|---|
+| The web app | `@file index.html` → `src/main.tsx` |
+| The API | `@file server/index.ts`, which builds the app in `@file server/app.ts` |
+| The MCP server | `@file mcp/index.ts` |
+| The daily run | `@file agent/runner/commands/run.ts` |
+| One draft | `@file agent/runner/commands/draft.ts` |
+
+In development, Vite serves the app on 5173 and proxies `/api` to 3001. In
+production, `npm start` builds the app and the API serves `dist/` itself.
+
+## Where state and configuration live
+
+| What | Where |
+|---|---|
+| Server settings | `.env` (see `.env.example`) |
+| Database, attachment files | `DB_PATH`, `UPLOADS_DIR` |
+| Agent settings, credentials, private prompts | `~/.config/job-agent/`: `config.json`, `env`, `prompts/` |
+| Profile index | `~/.local/share/job-agent/profile.db`; can be rebuilt |
+| Run lock, mail position, source counters, API spend, sandbox record, logs | `~/.local/state/job-agent/` |
+| MCP server's login | `JOBAPP_*`, set by Claude Desktop |
+
+`@file agent/lib/paths.ts` works out the three `job-agent` folders and follows
+the `XDG_*_HOME` variables. The agent never reads the server's `.env`.
+
+## Contracts and compatibility
+
+- **The HTTP API has three clients**: `src/lib/api.ts`, `mcp/` and
+  `agent/runner/lib/jobApp.ts`. A changed response can break any of them. Of
+  their unit tests, only `mcp/`'s run against the real server.
+- **The database outlives the code.** A schema change needs a migration: see
+  [data-model](data-model.md#adding-a-field).
+- **The agent's private config, ad states and draft format** are agreed in
+  [job-search-agent](job-search-agent.md).
+
+---
+
+## Old reference, being moved
+
+Everything below predates this page. It lists files one by one, and each
+section is deleted when its subsystem page is written. Until then it is the
+only detail on those files. Where it disagrees with the code, the code is
+right.
+
+### `src/` — the React app
 
 `main.tsx` mounts. `App.tsx` is the auth shell: login state, login/logout,
 and the `<main>`/`<h1>` frame. `types.ts` and the five CSS files sit beside
@@ -30,7 +159,7 @@ The CSS splits by scope, and a value belongs to exactly one file:
 
 New rules read tokens from `index.css` rather than inventing values.
 
-### `src/components/`
+#### `src/components/`
 
 Presentational components, each with a test beside it. By surface:
 
@@ -66,7 +195,7 @@ Presentational components, each with a test beside it. By surface:
 - **Frame** — `NavBar`, which switches between the views and shows the Admin
   control to admins only; `ToastProvider` and `ToastHost`.
 
-### `src/lib/`
+#### `src/lib/`
 
 - `api.ts` — every `fetch` against `/api`. Components don't call `fetch`
   themselves. Sends `credentials: 'same-origin'` on every call and throws
@@ -100,11 +229,7 @@ Presentational components, each with a test beside it. By surface:
   per `Role`. Status and role *values* stay lowercase everywhere; only the
   label is capitalised.
 
-### `src/test/`
-
-- `setupTests.ts` — Vitest setup, named by `vite.config.ts`.
-
-## `server/` — the Express API
+### `server/` — the Express API
 
 `index.ts` reads the env and listens — one server per `LISTEN_HOSTS`
 address, or one on all interfaces when it's unset. `app.ts` is wiring only —
@@ -117,12 +242,7 @@ role. The run router exists only when `createApp` is given a `runner` (as
 `index.ts` always does). `index.ts` also closes the runs a previous server
 process left open before it listens.
 
-`types.ts` is the server's copy of the domain types (`src/types.ts` is the
-client's — the two are kept in step by hand). `ApplicationInput` is the
-exception: the server's copy lives in `lib/validation.ts`, beside the check
-that enforces it.
-
-### `server/routes/`
+#### `server/routes/`
 
 One router factory per resource, plus its tests: `ads.ts` (the ad inbox,
 including the multipart `POST /ads/:id/draft`, which removes every uploaded
@@ -140,12 +260,7 @@ last ten runs, or start one, 409 while one is running; a draft run names a
 (`/config`, the page size the client pages the list by) and `users.ts`
 (admin-only account management, including `PUT /users/:id/agent-access`).
 
-### `server/models/`
-
-Sqlite row shapes and the row→domain mappers, including `user.ts` and
-`agentRun.ts`.
-
-### `server/lib/`
+#### `server/lib/`
 
 Helpers with no Express dependency:
 
@@ -208,7 +323,7 @@ Helpers with no Express dependency:
   `server/index.ts` builds the one instance; `child` binds fields such as the
   request ID.
 
-### `server/middleware/`
+#### `server/middleware/`
 
 - `requestLogging.ts` — mounted first: gives each request a UUID
   (`X-Request-Id`, `res.locals.requestId`), a child logger on
@@ -217,21 +332,10 @@ Helpers with no Express dependency:
   `res.locals.log`.
 - `auth.ts` — `requireSession`, `requireAdmin`, `requireAgentAccess`.
 
-### Everything else under `server/`
+#### Everything else under `server/`
 
-- `db/index.ts` — `openDatabase`: connection plus schema. `attachments.profile_sync`
-  (0/1) is the "Add to profile" mark the runner clears. `agent_runs` holds the
-  runs started from the UI, with `ad_id` set for a draft run; it isn't
-  scoped by user.
 - `seed.ts` — the `npm run seed` CLI entry point.
-- `test/auth.ts` — `loginAs`, a test helper that logs in and returns a cookie
-  header string for route tests to pass by hand.
-- `test/adsApi.ts` — `withAdsApi` and the request helpers the `ads.*.test.ts`
-  route tests share.
-- `test/fakeChild.ts` — `fakeChild()`, a stand-in `ChildProcess` with
-  writable stdout/stderr and a `close(code, signal)` that emits as Node does.
-
-## `mcp/` — the stdio MCP server
+### `mcp/` — the stdio MCP server
 
 Claude Desktop talks to it over stdio. It speaks HTTP to a running API
 exactly as the browser does, opens no database, and imports nothing from
@@ -243,7 +347,7 @@ transport. `server.ts` is `createMcpServer(client)`, wiring only.
 **Nothing in `mcp/` may write to stdout** — that is the JSON-RPC channel;
 diagnostics go to `console.error`.
 
-### `mcp/lib/`
+#### `mcp/lib/`
 
 No MCP dependency:
 
@@ -252,7 +356,7 @@ No MCP dependency:
 - `applications.ts` — `fetchApplication`, `checkDateApplied`.
 - `files.ts`, `results.ts`.
 
-### `mcp/tools/`
+#### `mcp/tools/`
 
 One file per tool group (`ads.ts`, `applications.ts`, `attachments.ts`,
 `questions.ts`), each exporting
@@ -260,20 +364,14 @@ a `register*Tools(server, client)`. Tool schemas are zod. A handler signals
 failure by **throwing**; the SDK turns that into the tool error the user
 reads.
 
-### `mcp/test/`
-
-- `harness.ts` — `startHarness`, which runs a real `createApp()` on an
-  ephemeral port and links a real MCP client to the server in memory, so
-  tools are exercised over the protocol.
-
-## `agent/` — the job search agent
+### `agent/` — the job search agent
 
 The job search agent's own processes. Nothing in it imports from `server/` or
 `mcp/`. Job-app credentials live only in `agent/runner/`, which may import
 `agent/profile/lib/` and `agent/lib/`. `agent/profile/` never imports
 `agent/runner/`. Its contracts are in `docs/job-search-agent.md`.
 
-### `agent/lib/`
+#### `agent/lib/`
 
 - `paths.ts` — `configPath(env)`, `envPath(env)`, `promptsDir(env)`,
   `indexPath(env)` and `stateDir(env)`, from `XDG_CONFIG_HOME` /
@@ -283,7 +381,7 @@ The job search agent's own processes. Nothing in it imports from `server/` or
   `CliError` becomes one stderr line and its exit code; anything else
   propagates with its stack.
 
-### `agent/profile/` — the profile corpus
+#### `agent/profile/` — the profile corpus
 
 `index.ts` is the stdio MCP server the `claude -p` steps get as their only
 tool (`npm run profile:mcp`): it loads the config and registers
@@ -319,7 +417,7 @@ health check first), `health.ts` (`profile:health`) and `search.ts`
 - `searchTool.ts` — `SEARCH_PROFILE_DESCRIPTION` and `searchRequestShape`,
   shared by the MCP tool and the runner's API step so the two can't drift.
 
-### `agent/runner/` — the runner
+#### `agent/runner/` — the runner
 
 The part of `agent/` that talks to job-app. It reads its credentials from
 `~/.config/job-agent/env` and never from `process.env`.
@@ -530,49 +628,3 @@ criteria that follow it. `prompts/draft.framing.md` and
   index, then clears each mark with the `storedName` it listed, so a file
   replaced mid-run keeps its mark and is returned under `changed`. It does
   no health check.
-
-### `agent/test/`
-
-- `fakeJobApp.ts` — an HTTP stand-in for the job-app endpoints the runner
-  uses (login, pending list, download, flag with the conditional 409, and the ad routes from
-  `fakeJobAppAds.ts`), with recorded flag calls, transitions, drafts and
-  every request line, a login
-  counter, session expiry, a switchable failure and a transition that fails
-  for one ad (`transitionFailsFor`). `fakeHttp.ts` holds its
-  JSON helpers.
-- `fakeJobAppAds.ts` — `fakeAd(fields)` and the ad ingest, list, get,
-  transition, multipart draft and `reported` handlers. They are idempotent on
-  `(source, externalId)`, record attempts, fail an ad on the third and draft
-  only a suitable ad, as the server does.
-- `fakeMailbox.ts` — an in-memory `Mailbox` that records the UIDs read after.
-- `memoryLedger.ts` — `memoryLedger(monthUsd)`, an in-memory `SpendLedger`.
-- `dailyRunFixture.ts` — `startDailyRun()`: a fake job-app, runner state, a
-  mailbox, and `options(overrides)` for `runDaily` recording each step and
-  sent summary; shared by `dailyRun.test.ts` and `dailyRun.budget.test.ts`.
-- `fakeSmtp.ts` — a plain-TCP SMTP stand-in: records every command and the
-  decoded message, and can refuse a chosen verb with a code, drop the
-  connection or never greet.
-- `fakeSources.ts` — `fixture(name)`, `alert(fields)` and `fakePoliteHttp`,
-  which answers every get with one result.
-- `fakeAnthropic.ts` — a scripted `MessagesApi`: each call takes the next
-  reply (a message, a real SDK error, or `hang` until the signal aborts) and
-  records the request body; builders for messages, blocks and API errors.
-- `fakeClaude.ts` — an executable stand-in for the `claude` CLI: records
-  argv, env, cwd and stdin to `FAKE_CLAUDE_LOG` and acts as
-  `FAKE_CLAUDE_MODE` says; `--version` prints `9.9.9`.
-- `fakeOllama.ts` — an HTTP stand-in on port 0 with deterministic trigram
-  vectors, a request counter and switchable failures.
-- `profileFixture.ts` — a temp `HOME` with a synthetic corpus and config, and
-  `runNode`, an async spawn so the fake can answer the child process.
-- `fakeRunHolder.ts` — `startFakeRunHolder(script)`, a live process whose
-  command line names a run script, for the lock tests.
-- `tempDir.ts`, `runCommandFixture.ts`.
-
-## The rest of the tree
-
-- `public/` — served verbatim at the site root, not processed by Vite.
-- `e2e/` — Playwright specs, configured by `playwright.config.ts`.
-  `e2e/fixtures/runner/` holds stub `agent/runner/commands/{run,collect}.ts`
-  that print two lines; both configs point `AGENT_RUNNER_ROOT` at it.
-- `dist/`, `node_modules/`, `test-results/`, `playwright-report/` are
-  generated — never edit by hand, never commit.
