@@ -79,6 +79,9 @@ A transition to the ad's own state, with an `error`, records a failed attempt.
 It works from `new`, `awaiting_handover`, `ready` and `suitable`. The third
 (`MAX_ATTEMPTS`) moves the ad to `failed`.
 
+A fetched text the API refuses as too large never reaches the move to `ready`.
+The runner records it as a failed attempt with the category `too_large`.
+
 **Attempts add up across steps.** Only a retry resets them. An ad whose page
 took two failed fetches moves to `failed` at its first failed evaluation. Its
 `last_error` also stays after a later step succeeds.

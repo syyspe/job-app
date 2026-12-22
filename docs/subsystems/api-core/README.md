@@ -58,7 +58,7 @@ The order in `createApp` is the security model:
 | # | Mounted | Effect |
 |---|---|---|
 | 1 | `requestLogging` | A request ID, a logger that carries it, one line at the end |
-| 2 | `express.json()` | Parses JSON; malformed JSON is a 400 |
+| 2 | `express.json()` | Parses JSON; malformed JSON is a 400, a body over 1 MB a 413 |
 | 3 | `requireParsableBody` | 415 for a `Content-Type` other than JSON or multipart |
 | 4 | Auth router | `/login`, `/logout`, `/me`: the only routes that need no session |
 | 5 | `requireSession` | 401 without a valid session; sets `req.userId` |
@@ -67,6 +67,12 @@ The order in `createApp` is the security model:
 | 8 | `requireAdmin` on `/api/users`, then the users router | 403 for anyone but an admin |
 | 9 | Static files, then `index.html` for any other GET outside `/api` | Only when `createApp` gets a `staticDir` |
 | 10 | `jsonErrorHandler` | Turns anything thrown into a response |
+
+**The JSON limit** is `JSON_BODY_LIMIT` in `server/app.ts`: 1,048,576 bytes of the
+whole body, so JSON escapes and letters such as ä cost more than one each. It
+bounds the text of an edited attachment and of an ad. Parsing comes before the
+auth router, so the same limit holds for login and for requests without a
+session. Multipart uploads have their own limit of 10 MB.
 
 `GET /api/config` returns only `pageSize`, which the client pages its
 application list by.
@@ -118,9 +124,6 @@ These were confirmed by running them on 2026-12-22.
 
 - **An unknown `/api` path answers with HTML, not JSON.** With a session it
   falls through to Express's own 404 page. Without one it is a JSON 401.
-- **JSON bodies stop at 100 kB**, Express's default: a longer one is a 413.
-  That bounds the text of an edited attachment and of an ad. Multipart
-  uploads have their own limit of 10 MB.
 - **`PORT` isn't validated.** A value that isn't a number crashes with a stack
   trace and exit 1, unlike the other settings.
 - **The server can't start on a database from before user accounts.** The

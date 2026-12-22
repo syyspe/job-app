@@ -138,8 +138,8 @@ below refused fields. The functions in `applicationEdits.ts` move it on:
   between the two is undone.
 - **The add form clears even if the request fails.**
 - **Deleting an application or a file asks for no confirmation.**
-- **Edited text over about 100 kB is refused** with a 413: see
-  [api-core](../api-core/README.md#gotchas). A `PATCH` carries the old and the
+- **Edited text over about 1 MB is refused** with a 413: see
+  [api-core](../api-core/README.md#a-request-in-mount-order). A `PATCH` carries the old and the
   new notes, so editing notes reaches the limit at about half that length.
 - **`editedName` exists twice**, in `askMarkers.ts` and `AttachmentEditor.tsx`,
   because the client imports nothing from the server.

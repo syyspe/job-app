@@ -64,6 +64,7 @@ Fetching, only in `agent:run`, after the [pre-screen](../model-steps/README.md):
 | Result | The ad |
 |---|---|
 | `ok` | To `ready` with its text; the server may answer `duplicate` |
+| `ok`, but the API refuses the text as too large (413) | Stays without the text; one attempt is counted with `too_large`, and the third fails it |
 | `gone` (404, 410) | To `failed` at once |
 | `failed` | Stays; one attempt is counted, and the third fails it |
 | `blocked` (401, 403, 429, 503) | Untouched; the source's day ends |
@@ -112,6 +113,8 @@ come in again.
 - **`fetch: "requested"` leaves an automatic source's ads in `new` for good.**
   The server takes fetch requests for hand-over ads only, and nothing sends them
   now.
+- **An ad too large to store is fetched again** on later runs, until its third
+  attempt. Any other refusal by the API ends the fetch step.
 - **HTML is read with regular expressions**, so attribute order and class names
   in the patterns matter.
 - Duunitori's closing dates have no year. The connector picks the next such date

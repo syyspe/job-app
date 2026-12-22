@@ -15,7 +15,7 @@ In the order to fix them. Bug numbers are the ones in the next table.
 |---|---|---|---|---|
 | `061-run-ownership` | 1 | committed | done | — |
 | `062-save-conflicts` | 6 | committed | done | — |
-| `063-json-body-limit` | 2 | committed | open | — |
+| `063-json-body-limit` | 2 | committed | done | — |
 | `064-local-times` | 3 | committed | done | — |
 | `065-forms-keep-text` | 7 | committed | open | 062 |
 | `066-api-404-and-port` | 4, 5 | committed | open | 061, 063 |
@@ -46,7 +46,7 @@ step removes or rewrites that entry, and any other that repeats it.
 | # | Bug | Gotcha |
 |---|---|---|
 | 1 | A second server on the same database marks a live agent run as interrupted, even if it then fails to bind its port | [api-core](subsystems/api-core/README.md#gotchas) |
-| 2 | JSON requests over 100 kB are refused with a 413 | [api-core](subsystems/api-core/README.md#gotchas), [applications](subsystems/applications/README.md#gotchas) |
+| 2 | JSON requests over 100 kB are refused with a 413 | Removed; the limit is now 1 MB, see [api-core](subsystems/api-core/README.md#a-request-in-mount-order) and [applications](subsystems/applications/README.md#gotchas) |
 | 3 | "Created" and "Updated" show UTC as if it were local time | Removed; see [web-core](subsystems/web-core/README.md#dates-and-times) |
 | 4 | An unknown `/api` path answers with an HTML 404 when logged in | [api-core](subsystems/api-core/README.md#gotchas) |
 | 5 | A `PORT` that isn't a number crashes with a stack trace | [api-core](subsystems/api-core/README.md#gotchas) |
@@ -58,12 +58,12 @@ Reading the code for this plan added to three of them:
 
 - **Bug 1 has a second case.** A second server on *another* port with the same
   database closes live runs too, so binding the port first isn't enough.
-- **Bug 2 can stop the daily run's fetching.** The runner doesn't shorten an ad
-  page before sending it. A 413 ends the whole fetch step and counts no attempt
-  on the ad. Every later run then stops at the same ad, and the ones queued
-  behind it are never fetched. It takes an ad text of about 100 kB, which is
-  unlikely.
-  This was read from the code, not reproduced.
+- **Bug 2 could stop the daily run's fetching.** The runner doesn't shorten an
+  ad page before sending it. A 413 ended the whole fetch step and counted no
+  attempt on the ad, so every later run stopped at the same ad, before the ones
+  queued behind it. This was read from the code, not reproduced. A 413 now
+  counts as a failed attempt, and the step goes on: see
+  [ad-sources](subsystems/ad-sources/README.md#from-an-email-to-a-ready-ad).
 - **Bug 3 also affects a day in the ad inbox.** An untitled ad is labelled with
   its first-seen day through the same kind of parsing, so an ad first seen late
   in the evening UTC gets the previous day.
