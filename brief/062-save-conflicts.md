@@ -55,6 +55,11 @@ refusing every stale save, because it interrupts for unrelated changes.
 - `061-run-ownership` is in flight and changes how agent runs are cleaned up.
   It shares no code with this one. If both touch the same page in `docs/`,
   they change different sections, and the later one to merge keeps both.
+- `063-json-body-limit` may be in flight. It shares no production code with
+  this one. Both may change `server/routes/applications.test.ts`, there only
+  the 413 test, and the gotchas in `docs/subsystems/applications/README.md`,
+  there only the one on the 100 kB limit. The later one to merge keeps both
+  changes.
 
 ## Open questions
 
