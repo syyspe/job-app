@@ -6,6 +6,7 @@ import type { AgentRunRow } from '../models/agentRun.ts'
 import type { AgentRun, RunRequest } from '../types.ts'
 import type { RunnerSpawner } from './agentRunner.ts'
 import type { Logger } from './logger.ts'
+import { processIdentity } from './processIdentity.ts'
 
 // 64 KiB, counted in characters; the tail is what explains how a run ended.
 const OUTPUT_CAP = 65536
@@ -49,8 +50,8 @@ function adIdOf(request: RunRequest): number | null {
 
 function insertRun(db: Database.Database, request: RunRequest, userId: number): number {
   const result = db
-    .prepare('INSERT INTO agent_runs (kind, ad_id, started_by, started_at) VALUES (?, ?, ?, ?)')
-    .run(request.kind, adIdOf(request), userId, new Date().toISOString())
+    .prepare('INSERT INTO agent_runs (kind, ad_id, started_by, started_at, owner) VALUES (?, ?, ?, ?, ?)')
+    .run(request.kind, adIdOf(request), userId, new Date().toISOString(), processIdentity(process.pid) ?? null)
   return Number(result.lastInsertRowid)
 }
 
