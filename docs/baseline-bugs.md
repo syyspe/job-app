@@ -13,7 +13,7 @@ In the order to fix them. Bug numbers are the ones in the next table.
 
 | Stream | Bugs | Brief | State | Needs |
 |---|---|---|---|---|
-| `061-run-ownership` | 1 | committed | open | — |
+| `061-run-ownership` | 1 | committed | done | — |
 | `062-save-conflicts` | 6 | committed | open | — |
 | `063-json-body-limit` | 2 | committed | open | — |
 | `064-local-times` | 3 | committed | done | — |
