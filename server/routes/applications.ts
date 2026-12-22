@@ -74,6 +74,12 @@ function updateHandler(db: Database.Database, attachments: AttachmentsForApplica
   }
 }
 
+function changesHandler() {
+  return (_req: Request, res: Response) => {
+    res.status(204).end()
+  }
+}
+
 function archiveHandler(db: Database.Database, attachments: AttachmentsForApplication) {
   return (req: Request, res: Response) => {
     const id = Number(req.params.id)
@@ -132,6 +138,7 @@ export function createApplicationsRouter(
   router.get('/applications', listHandler(db, attachments))
   router.post('/applications', createHandler(db))
   router.put('/applications/:id', updateHandler(db, attachments))
+  router.patch('/applications/:id', changesHandler())
   router.put('/applications/:id/archived', archiveHandler(db, attachments))
   router.delete('/applications/:id', deleteHandler(db, uploadsDir, attachments))
 
