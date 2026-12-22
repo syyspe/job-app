@@ -435,7 +435,8 @@ reason `"Evaluation was unsure: the points below are open questions."`,
 followed by the model's reasons, each an open question `037` turns into a
 draft question. A block or rate-limit response does not count as an attempt: the ad
 stays `new` for the next run. A `gone` fetch result moves the ad straight to
-`failed` with the category `gone`.
+`failed` with the category `gone`. A fetched text the API refuses with a 413
+counts as a failed attempt with the category `too_large`.
 
 An ad waits in `awaiting_handover` for `handoverWaitDays` days after
 `first_seen_at`, 7 by default. If the ad has a deadline that falls sooner, it

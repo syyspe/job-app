@@ -50,6 +50,22 @@ test('a page moves the ad to ready with what it names', async () => {
   expect(fake.transitions).toEqual([{ id: 1, to: 'ready', body: 'The ad.', deadline: '2026-12-02' }])
 })
 
+test('a text too large to store is a failed attempt', async () => {
+  const ad = await waitingAd()
+  fake.textTooLargeFor = 1
+
+  await expect(applyFetch(jobApp, ad, { kind: 'ok', text: 'The ad.' })).resolves.toBe('retrying')
+  expect(fake.transitions).toEqual([{ id: 1, to: 'awaiting_handover', error: 'too_large' }])
+})
+
+test('the third text too large to store is failed', async () => {
+  const ad = await waitingAd()
+  fake.ads[0].attempts = 2
+  fake.textTooLargeFor = 1
+
+  await expect(applyFetch(jobApp, ad, { kind: 'ok', text: 'The ad.' })).resolves.toBe('failed')
+})
+
 test('gone fails the ad, and a block moves nothing', async () => {
   const ad = await waitingAd()
 

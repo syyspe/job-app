@@ -131,7 +131,9 @@ are exceptions: an unreadable `sandbox-check.json` counts as missing, and a
 
 - **The runner changes ads and applications only through
   `createJobAppClient`.** It logs in on first use and once more after a 401.
-  Failures become `CliError(1)`.
+  Failures become `CliError(1)`, except two refusals the client returns as a
+  value: a 409 on clearing a profile mark, and a 413 on storing an ad's text
+  (`storeAdText`).
 - **A stale lock is taken over.** The holder counts only while its pid still runs
   `run.ts`, `collect.ts` or `draft.ts`. A new command that takes the lock must be
   added to `RUN_SCRIPTS`.

@@ -127,6 +127,18 @@ test('gone fails the ad, and another failure is a same-state attempt', async () 
   ])
 })
 
+test('an ad too large to store counts an attempt, and the next one is fetched', async () => {
+  fake.ads.push(waiting(1, clicked), waiting(2, clicked))
+  fake.textTooLargeFor = 1
+
+  const running = run({ connectors: [connector('duuni')], sources: { duuni: config('requested') } })
+
+  await expect(running).resolves.toMatchObject({ duuni: { retrying: 1, ready: 1 } })
+  expect(fetched).toEqual(['https://duuni.example/1', 'https://duuni.example/2'])
+  expect(fake.ads[0]).toMatchObject({ state: 'awaiting_handover', attempts: 1 })
+  expect(fake.ads[1].state).toBe('ready')
+})
+
 test('a connector without fetchAd and a disabled one are skipped', async () => {
   fake.ads.push(waiting(1, clicked), waiting(2, { ...clicked, source: 'off' }))
   const { fetchAd: _fetchAd, ...pasteOnly } = connector('duuni')

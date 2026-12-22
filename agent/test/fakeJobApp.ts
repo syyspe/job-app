@@ -35,6 +35,8 @@ export interface FakeJobApp {
   ingestFailsFor: string | null
   // Any transition of the ad with this id is answered with a 500.
   transitionFailsFor: number | null
+  // A transition that carries a body, of the ad with this id, is answered with a 413.
+  textTooLargeFor: number | null
   // Drops the current session, so the next request is answered 401.
   expireSession: () => void
   close: () => Promise<void>
@@ -122,6 +124,7 @@ export async function startFakeJobApp(attachments: FakeAttachment[] = []): Promi
     failure: 'none',
     ingestFailsFor: null,
     transitionFailsFor: null,
+    textTooLargeFor: null,
     expireSession: () => {
       state.session = null
     },

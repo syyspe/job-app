@@ -55,6 +55,13 @@ export interface AdTransition {
   error?: string
 }
 
+// The text of a fetched ad, and what its page names.
+export interface AdText {
+  body: string
+  company?: string
+  deadline?: string
+}
+
 // POST /api/ads: the unique key is (source, externalId).
 export interface AdIngest {
   source: string
@@ -98,6 +105,8 @@ export interface JobAppClient {
   listAllAds: () => Promise<AdSummary[]>
   getAd: (id: number) => Promise<Ad>
   transitionAd: (id: number, transition: AdTransition) => Promise<AdSummary>
+  // 'too_large' when the API refuses the text with a 413; the ad has not moved.
+  storeAdText: (id: number, text: AdText) => Promise<AdSummary | 'too_large'>
   setPrescreen: (id: number, prescreen: AdPrescreen) => Promise<AdSummary>
   draftAd: (id: number, upload: DraftUpload) => Promise<{ applicationId: number }>
   markReported: (ids: number[]) => Promise<void>
@@ -178,10 +187,22 @@ function createSender(config: JobAppConfig): Sender {
   }
 }
 
-async function receive<T>(send: Sender, request: JobAppRequest, schema: z.ZodType<T>): Promise<T> {
-  const parsed = schema.safeParse(await (await send(request)).json().catch(() => undefined))
+async function parseResponse<T>(request: JobAppRequest, response: Response, schema: z.ZodType<T>): Promise<T> {
+  const parsed = schema.safeParse(await response.json().catch(() => undefined))
   if (!parsed.success) throw new CliError(1, `job-app ${request.method} ${request.path}: bad response`)
   return parsed.data
+}
+
+async function receive<T>(send: Sender, request: JobAppRequest, schema: z.ZodType<T>): Promise<T> {
+  return parseResponse(request, await send(request), schema)
+}
+
+async function storeAdText(send: Sender, id: number, text: AdText): Promise<AdSummary | 'too_large'> {
+  const path = `/api/ads/${id}/transition`
+  const request: JobAppRequest = { method: 'POST', path, body: { to: 'ready', ...text }, allow: [413] }
+  const response = await send(request)
+  if (response.status === 413) return 'too_large'
+  return parseResponse(request, response, adSummarySchema)
 }
 
 function draftForm({ files, ...fields }: DraftUpload): FormData {
@@ -218,6 +239,7 @@ export function createJobAppClient(config: JobAppConfig): JobAppClient {
     getAd: (id) => receive(send, { method: 'GET', path: `/api/ads/${id}` }, adSchema),
     transitionAd: (id, transition) =>
       receive(send, { method: 'POST', path: `/api/ads/${id}/transition`, body: transition }, adSummarySchema),
+    storeAdText: (id, text) => storeAdText(send, id, text),
     setPrescreen: (id, prescreen) =>
       receive(send, { method: 'POST', path: `/api/ads/${id}/prescreen`, body: prescreen }, adSummarySchema),
     draftAd: async (id, upload) => {

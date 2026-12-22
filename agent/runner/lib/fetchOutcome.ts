@@ -11,20 +11,24 @@ export function noFetches(): FetchCounts {
 }
 
 // A failure is a same-state transition, from new or awaiting_handover alike:
-// the server counts the attempt and fails the ad on the third. A block moves
-// nothing and costs no attempt.
+// the server counts the attempt and fails the ad on the third.
+async function recordAttempt(jobApp: JobAppClient, ad: AdSummary, category: string): Promise<'failed' | 'retrying'> {
+  const moved = await jobApp.transitionAd(ad.id, { to: ad.state, error: category })
+  return moved.state === 'failed' ? 'failed' : 'retrying'
+}
+
+// A block moves nothing and costs no attempt. A text too large to store is a
+// failed attempt.
 export async function applyFetch(jobApp: JobAppClient, ad: AdSummary, result: FetchResult): Promise<FetchOutcome> {
   if (result.kind === 'blocked') return 'blocked'
   if (result.kind === 'gone') {
     await jobApp.transitionAd(ad.id, { to: 'failed', error: 'gone' })
     return 'gone'
   }
-  if (result.kind === 'failed') {
-    const moved = await jobApp.transitionAd(ad.id, { to: ad.state, error: result.category })
-    return moved.state === 'failed' ? 'failed' : 'retrying'
-  }
+  if (result.kind === 'failed') return recordAttempt(jobApp, ad, result.category)
   const { text, company, deadline } = result
-  const moved = await jobApp.transitionAd(ad.id, { to: 'ready', body: text, company, deadline })
+  const moved = await jobApp.storeAdText(ad.id, { body: text, company, deadline })
+  if (moved === 'too_large') return recordAttempt(jobApp, ad, 'too_large')
   return moved.state === 'duplicate' ? 'duplicate' : 'ready'
 }
 
