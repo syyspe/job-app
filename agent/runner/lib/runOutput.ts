@@ -1,8 +1,9 @@
 import type { DailyReport } from './dailyRun.ts'
+import { oneLine } from './oneLine.ts'
 import { adName, storyLines, storyOf } from './story.ts'
 
 function keptLines({ evaluation }: DailyReport): string[] {
-  return (evaluation?.kept ?? []).map(({ ad }) => `Kept: ${adName(ad)}`)
+  return (evaluation?.kept ?? []).map(({ ad }) => `Kept: ${oneLine(adName(ad))}`)
 }
 
 function summaryLine(report: DailyReport): string {
