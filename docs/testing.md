@@ -46,6 +46,9 @@ test.
 - **Tests outside `src/` start with `// @vitest-environment node`.** Without
   that line they run in jsdom. The tests in `agent/runner/lib/sources/` don't
   have it.
+- **The suite runs in `Europe/Helsinki`**, set by `test.env` in the config,
+  whatever the machine's zone. Expect local times in that zone. Playwright
+  doesn't read it: an e2e spec that checks times sets `timezoneId` itself.
 - `vitest` globals are off: import `test`, `expect` and `vi`.
 - No test uses `vi.mock`. Code takes what it depends on as arguments, and
   tests pass fakes or real local servers.

@@ -16,7 +16,7 @@ In the order to fix them. Bug numbers are the ones in the next table.
 | `061-run-ownership` | 1 | committed | open | — |
 | `062-save-conflicts` | 6 | committed | open | — |
 | `063-json-body-limit` | 2 | committed | open | — |
-| `064-local-times` | 3 | committed | open | — |
+| `064-local-times` | 3 | committed | done | — |
 | `065-forms-keep-text` | 7 | committed | open | 062 |
 | `066-api-404-and-port` | 4, 5 | committed | open | 061, 063 |
 | `067-retire-fetch-request` | 8 | committed | open | 063 |
@@ -47,7 +47,7 @@ step removes or rewrites that entry, and any other that repeats it.
 |---|---|---|
 | 1 | A second server on the same database marks a live agent run as interrupted, even if it then fails to bind its port | [api-core](subsystems/api-core/README.md#gotchas) |
 | 2 | JSON requests over 100 kB are refused with a 413 | [api-core](subsystems/api-core/README.md#gotchas), [applications](subsystems/applications/README.md#gotchas) |
-| 3 | "Created" and "Updated" show UTC as if it were local time | [web-core](subsystems/web-core/README.md#gotchas) |
+| 3 | "Created" and "Updated" show UTC as if it were local time | Removed; see [web-core](subsystems/web-core/README.md#dates-and-times) |
 | 4 | An unknown `/api` path answers with an HTML 404 when logged in | [api-core](subsystems/api-core/README.md#gotchas) |
 | 5 | A `PORT` that isn't a number crashes with a stack trace | [api-core](subsystems/api-core/README.md#gotchas) |
 | 6 | Saving an open application row can undo newer changes | [applications](subsystems/applications/README.md#gotchas) |
