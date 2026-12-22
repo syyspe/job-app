@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { fakeAd } from '../../test/fakeJobAppAds.ts'
 import type { DailyReport } from './dailyRun.ts'
 import type { EvaluationReport } from './evaluationRun.ts'
-import { runOutputLines } from './runOutput.ts'
+import { failureLines, runOutputLines } from './runOutput.ts'
 
 function report(fields: Partial<DailyReport> = {}): DailyReport {
   return {
@@ -52,4 +52,10 @@ test('a line break in a title cannot start a line of its own', () => {
 
 test('no spend prints no api line', () => {
   expect(runOutputLines(report(), 'https://jobs.lan.example')).toEqual(['summary: nothing to report'])
+})
+
+test('a line break in a failure message cannot start a line of its own', () => {
+  const failures = [{ step: 'collect', message: 'rejected\napi: $0.00 run, $0.00 month' }]
+
+  expect(failureLines(report({ failures }))).toEqual(['collect failed: rejected api: $0.00 run, $0.00 month'])
 })

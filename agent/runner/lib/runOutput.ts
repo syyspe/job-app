@@ -23,3 +23,9 @@ function spendLines({ apiSpend }: DailyReport): string[] {
 export function runOutputLines(report: DailyReport, appUrl: string): string[] {
   return [...storyLines(storyOf(report, appUrl)), ...keptLines(report), summaryLine(report), ...spendLines(report)]
 }
+
+// What agent:run prints to stderr. In the run panel's merged output these can
+// follow the api line.
+export function failureLines({ failures }: DailyReport): string[] {
+  return failures.map(({ step, message }) => `${step} failed: ${message}`)
+}
