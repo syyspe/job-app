@@ -14,11 +14,17 @@ export function formatDate(isoDate: string): string {
   return DATE.format(new Date(`${isoDate}T00:00:00`))
 }
 
-export function formatTimestamp(sqliteTimestamp: string): string {
-  const at = new Date(sqliteTimestamp.replace(' ', 'T'))
+// SQLite's datetime('now') is UTC but carries no zone marker.
+function parseTimestamp(timestamp: string): Date {
+  const iso = timestamp.replace(' ', 'T')
+  return new Date(iso.endsWith('Z') ? iso : `${iso}Z`)
+}
+
+export function formatTimestamp(timestamp: string): string {
+  const at = parseTimestamp(timestamp)
   return `${DATE.format(at)}, ${TIME.format(at)}`
 }
 
-export function formatDay(sqliteTimestamp: string): string {
-  return DATE.format(new Date(sqliteTimestamp.replace(' ', 'T')))
+export function formatDay(timestamp: string): string {
+  return DATE.format(parseTimestamp(timestamp))
 }
