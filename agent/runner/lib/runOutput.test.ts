@@ -9,7 +9,6 @@ function report(fields: Partial<DailyReport> = {}): DailyReport {
   return {
     collect: null,
     dismissed: null,
-    sandbox: null,
     sync: null,
     prescreen: null,
     fetch: null,

@@ -76,13 +76,12 @@ function prescreenOptions(setup: Setup): DailyRunOptions['prescreen'] {
   return { config: setup.runner.prescreen, prescreen: (ad) => prescreenAd(ad, runStep) }
 }
 
-function modelOptions(setup: Setup): Pick<DailyRunOptions, 'evaluation' | 'gate' | 'budget'> {
+function modelOptions(setup: Setup): Pick<DailyRunOptions, 'evaluation' | 'budget'> {
   const { engine } = setup
   const evaluate = { prompt: EVALUATION_PROMPT, systemPrompt: setup.evaluatePrompt, schema: EVALUATION_SCHEMA }
   const runEvaluateStep = engine.stepFor({ step: 'evaluation', ...evaluate, timeoutMs: setup.runner.evaluation.timeoutMs })
   return {
     evaluation: { config: setup.runner, evaluate: (ad) => evaluateAd(ad, runEvaluateStep) },
-    gate: async () => null,
     budget: engine.budget,
   }
 }

@@ -1,5 +1,4 @@
 import { CliError } from '../../lib/cliError.ts'
-import { UNLIMITED } from './apiBudget.ts'
 import type { ApiSpend, StepBudget } from './apiBudget.ts'
 import type { HealthResult } from '../../profile/lib/ollama.ts'
 import { runCollect } from './collectRun.ts'
@@ -32,11 +31,8 @@ export interface DailyRunOptions {
   collect: Omit<CollectRunOptions, 'mailbox' | 'jobApp' | 'state'>
   handoverWaitDays: number
   checkHealth: () => Promise<HealthResult>
-  // Throws CliError when the sandbox can't be verified for the installed CLI;
-  // null under engine "api", which needs no sandbox.
-  gate: () => Promise<{ version: string; reverified: boolean } | null>
-  // Asked before each model step starts; unlimited when left out.
-  budget?: StepBudget
+  // Asked before each model step starts.
+  budget: StepBudget
   // Null when config has no syncFolder.
   sync: Omit<SyncOptions, 'jobApp'> | null
   prescreen: Omit<PrescreenRunOptions, 'jobApp'>
@@ -58,7 +54,6 @@ export interface News {
 export interface DailyReport {
   collect: CollectReport | null
   dismissed: number | null
-  sandbox: { version: string; reverified: boolean } | null
   sync: SyncResult | null
   prescreen: PrescreenReport | null
   fetch: FetchReport | null
@@ -102,18 +97,6 @@ async function collect({ options }: Run): Promise<CollectReport> {
   }
 }
 
-// The gate's own failure is a skip, like Ollama being down: no ad is touched.
-async function passGate(run: Run): Promise<boolean> {
-  try {
-    run.report.sandbox = await run.options.gate()
-    return true
-  } catch (err) {
-    if (!(err instanceof CliError)) throw err
-    run.report.skipped = { step: 'model steps', message: err.message }
-    return false
-  }
-}
-
 async function modelSteps(run: Run): Promise<void> {
   const { options, report } = run
   const health = await options.checkHealth()
@@ -121,9 +104,7 @@ async function modelSteps(run: Run): Promise<void> {
     report.skipped = { step: 'model steps', message: `Ollama health check failed: ${health.reason}` }
     return
   }
-  if (!(await passGate(run))) return
-  const { jobApp, sync, state } = options
-  const budget = options.budget ?? UNLIMITED
+  const { jobApp, sync, state, budget } = options
   const canStart = () => budget.canStart()
   if (sync) report.sync = await guarded(run, 'sync', () => syncProfile({ ...sync, jobApp }))
   report.prescreen = await guarded(run, 'pre-screen', () => runPrescreen({ ...options.prescreen, jobApp, canStart }))
@@ -164,7 +145,6 @@ export async function runDaily(options: DailyRunOptions): Promise<DailyReport> {
   const report: DailyReport = {
     collect: null,
     dismissed: null,
-    sandbox: null,
     sync: null,
     prescreen: null,
     fetch: null,

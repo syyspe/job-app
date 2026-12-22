@@ -62,12 +62,11 @@ function evaluationSentences({ evaluated, kept, queued }: EvaluationReport): str
 }
 
 function openingOf(report: DailyReport): string[] {
-  const { collect, prescreen, evaluation, sandbox } = report
+  const { collect, prescreen, evaluation } = report
   return [
     ...(collect ? [`Read ${counted(emailsRead(collect), 'new email')}.`] : []),
     ...(prescreen ? prescreenSentences(prescreen) : []),
     ...(evaluation ? evaluationSentences(evaluation) : []),
-    ...(sandbox?.reverified ? [`Sandbox re-verified for claude ${sandbox.version}.`] : []),
   ]
 }
 

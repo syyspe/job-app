@@ -36,8 +36,6 @@ export interface RunBudgetOptions {
   ledger: SpendLedger
 }
 
-export const UNLIMITED: StepBudget = { canStart: () => true, stopReason: () => null, spend: () => null }
-
 export function responseCost(price: ModelPrice, usage: TokenUsage): number {
   const dollars =
     usage.input_tokens * price.inputPerMTok +

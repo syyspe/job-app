@@ -222,33 +222,6 @@ test('Ollama down still collects and expires, skips the model steps and reports 
   expect(sent[0].text).toContain('Pre-screening and evaluation were skipped: Ollama health check failed: unreachable')
 })
 
-test('a gate failure skips the model steps with its message', async () => {
-  fake.ads.push(
-    fakeAd({ id: 1, state: 'ready' }),
-    fakeAd({
-      id: 2,
-      source: 'fetching',
-      sourceMode: 'handover',
-      state: 'awaiting_handover',
-      fetchRequestedAt: '2026-11-20 09:00:00',
-      firstSeenAt: '2026-11-20 08:00:00',
-    }),
-  )
-  const gate = async () => {
-    throw new CliError(1, 'sandbox check failed for claude 9.9.9: no Bash')
-  }
-
-  const report = await runDaily(options({ gate }))
-
-  expect(report.skipped).toEqual({ step: 'model steps', message: 'sandbox check failed for claude 9.9.9: no Bash' })
-  expect(report.failures).toEqual([])
-  expect(steps).toEqual(['collect', 'health', 'send'])
-  expect(report.prescreen).toBeNull()
-  expect(report.fetch).toBeNull()
-  expect(fake.ads.map((ad) => ad.state)).toEqual(['ready', 'awaiting_handover'])
-  expect(sent[0].text).toContain('Pre-screening and evaluation were skipped: sandbox check failed for claude 9.9.9: no Bash')
-})
-
 test('an unreachable mailbox is a failure, and later steps still run', async () => {
   fake.ads.push(fakeAd({ id: 1, state: 'ready' }))
   const openMailbox = async () => {
@@ -308,16 +281,6 @@ test('an error that is not a CliError propagates', async () => {
   }
 
   await expect(runDaily(options({ evaluate }))).rejects.toThrow('bug')
-})
-
-test('a gate resolving null runs the model steps with no sandbox recorded', async () => {
-  fake.ads.push(fakeAd({ id: 1, state: 'ready', firstSeenAt: '2026-11-20 08:00:00' }))
-
-  const report = await runDaily(options({ gate: async () => (steps.push('gate'), null) }))
-
-  expect(steps).toEqual(['collect', 'health', 'gate', 'evaluate', 'send'])
-  expect(report.sandbox).toBeNull()
-  expect(report.stopped).toBeNull()
 })
 
 test('an evaluation that fails an ad into failed puts its detail on its sentence', async () => {
