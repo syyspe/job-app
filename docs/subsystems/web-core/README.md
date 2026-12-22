@@ -1,0 +1,119 @@
+# Web core
+
+<!-- sources: src/main.tsx src/App.tsx src/App.css src/index.css src/components/NavBar.tsx src/components/ToastHost.tsx src/components/ToastProvider.tsx src/components/Pagination.tsx src/lib/api.ts src/lib/apiAction.ts src/lib/toast.ts src/lib/dates.ts src/lib/paging.ts -->
+
+Up: [architecture](../../architecture.md) · Index: [content plan](../../content-plan.md)
+
+## Purpose
+
+What every screen shares: the app shell, the calls to the API, toasts, dates,
+paging and the visual language. The screens themselves are in
+[applications](../applications/README.md), [ad-inbox](../ad-inbox/README.md)
+and [accounts](../accounts/README.md).
+
+## Where to look
+
+| Task or question | Go to |
+|---|---|
+| Call an API route from the UI | Add a function to `@file src/lib/api.ts`; run it through `useApiAction` |
+| Add a screen | `View` and `NAV_ITEMS` in `@file src/components/NavBar.tsx`, then `@file src/App.tsx` |
+| Show a message | `useToast` from `@file src/lib/toast.ts` |
+| Format a date | `@file src/lib/dates.ts`; read [Times](#gotchas) first |
+| Find the file a style belongs in | [Styling](#styling) |
+| Page a list | `paginate` in `@file src/lib/paging.ts` with `Pagination` |
+
+## The shell
+
+`main.tsx` wraps `App` in `ToastProvider`. `App` holds the logged-in user and
+the current view. There is no router: the view is React state, so a reload goes
+back to the first screen.
+
+1. On load, `getCurrentUser` calls `/api/me`. A 401 means nobody is logged in,
+   and the login form shows.
+2. The first view is the applications list. A `#ad-<id>` hash, the link in a
+   summary email, opens the ad inbox instead. The hash is read once, when the
+   app loads, so it still works after logging in.
+3. `NavBar` offers the views other than the current one. Admin shows only to
+   admins, but the check that counts is the server's.
+4. A view that gets a 401 calls `onUnauthorized`, which clears the user and
+   brings the login form back.
+
+## Calling the API
+
+Components never call `fetch`. A view's data hook goes through two layers:
+
+- **`@file src/lib/api.ts`** has one function per call. It turns a 401 into
+  `UnauthorizedError` and any other failure into an `Error` with the server's
+  message.
+- **`useApiAction(onUnauthorized)`** in `@file src/lib/apiAction.ts` returns
+  `run(task, successMessage?)`. It shows the success toast, or the error's
+  message as an error toast. On `UnauthorizedError` it says the session expired
+  and calls `onUnauthorized`.
+
+`run` catches everything and resolves either way. A caller that needs to know
+whether the task worked sets a flag inside it, as `onSaveAttachmentText` in
+`ApplicationsView.tsx` does.
+
+The usual pattern for a change is: call the API, then reload the whole list,
+both inside one `run`. Nothing is updated in place or cached. `useUsers`,
+`useApplications` and `useAds` each do this.
+
+## Toasts
+
+`ToastProvider` keeps at most three, the newest last. Success stays for 4
+seconds and errors for 8. Errors are announced at once (`role="alert"`),
+successes politely.
+
+## Styling
+
+A CSS value belongs to exactly one file. `main.tsx` imports `index.css` and
+`App.tsx` imports the other four:
+
+| File | Owns |
+|---|---|
+| `src/index.css` | Design tokens, light and dark; element resets; `.button`; focus outlines; `.visually-hidden` |
+| `src/App.css` | The frame: nav, `main`, the two-column layout, panels, forms, the sort bar, toasts |
+| `src/applications.css` | Application rows, detail, attachments, `.empty-state`, `.pager` |
+| `src/ads.css` | The ad inbox and its run panel |
+| `src/admin.css` | User rows and their controls |
+
+- **Read tokens, don't invent values.** Spacing is `--s-1` to `--s-7`, type
+  `--fs-*`. Each status has three colours: `--st-<status>`, `-bg` and `-fg`.
+- **Dark mode is only the token block** under `prefers-color-scheme: dark`.
+  Give a new colour token a value in both places.
+- **`form` styles are global.** Every `<form>` is a column with full-width
+  inputs until its own surface says otherwise.
+- **A list row is a surface with a 4px spine** (`::before`) coloured by what
+  needs the user. Closed rows get a thinner neutral spine and muted text, never
+  opacity.
+
+Statuses, roles and ad states keep their lowercase values everywhere. Only the
+label is capitalised, through maps such as `STATUS_LABELS` and `ROLE_LABELS`.
+
+## Gotchas
+
+- **Database times show as UTC without saying so.** The API sends
+  `YYYY-MM-DD HH:MM:SS` in UTC, and `formatTimestamp` parses it as local time.
+  An application's "Created" and "Updated" are therefore off by the UTC offset.
+  Agent run times carry a `Z` and are right. Confirmed by running it on
+  2026-12-22.
+- **Any login failure reads "Invalid username or password"**, including a
+  server that is down.
+- **`logout` ignores the server's answer.** The UI shows the login form even if
+  the session wasn't deleted.
+- **The logged-in user is loaded once.** An admin who changes their own agent
+  access sees the effect on the inbox only after a reload.
+- **The page size is unknown at first.** `paginate` puts everything on one page
+  while it is null, until `/api/config` answers.
+
+## Tests
+
+`src/App.test.tsx` covers the shell over a stubbed `fetch`. `NavBar`,
+`Pagination`, `ToastHost`, `ToastProvider`, `dates` and `paging` have tests
+beside them. `api.ts`, `apiAction.ts` and `toast.ts` have none of their own;
+the view tests exercise them.
+
+## Related
+
+- [api-core](../api-core/README.md) — the error format `checkOk` reads
+- [testing](../../testing.md#client-tests) — how client tests stub the API
