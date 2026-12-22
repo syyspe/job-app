@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApplicationForm } from './ApplicationForm'
@@ -43,7 +43,7 @@ test('fills the form and calls onSubmit with the entered values', async () => {
 
 test('clears the add form after submit', async () => {
   const user = userEvent.setup()
-  render(<ApplicationForm submitLabel="Add application" onSubmit={vi.fn()} />)
+  render(<ApplicationForm submitLabel="Add application" onSubmit={vi.fn().mockResolvedValue(true)} />)
 
   await user.type(screen.getByRole('textbox', { name: 'Company' }), 'Acme')
   await user.type(screen.getByRole('textbox', { name: 'Role' }), 'Engineer')
@@ -57,13 +57,34 @@ test('clears the add form after submit', async () => {
   )
   await user.click(screen.getByRole('button', { name: 'Add application' }))
 
-  expect(screen.getByRole('textbox', { name: 'Company' })).toHaveValue('')
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Company' })).toHaveValue(''))
   expect(screen.getByRole('textbox', { name: 'Role' })).toHaveValue('')
   expect(screen.getByRole('textbox', { name: 'Link' })).toHaveValue('')
   expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('')
   expect(screen.getByLabelText('Date applied')).toHaveValue('')
   expect(screen.getByLabelText('Deadline')).toHaveValue('')
   expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('draft')
+})
+
+test('keeps the typed values when the add fails', async () => {
+  const user = userEvent.setup()
+  const onSubmit = vi.fn().mockResolvedValue(false)
+  render(<ApplicationForm submitLabel="Add application" onSubmit={onSubmit} />)
+
+  await user.type(screen.getByRole('textbox', { name: 'Company' }), 'Acme')
+  await user.type(screen.getByRole('textbox', { name: 'Role' }), 'Engineer')
+  await user.type(
+    screen.getByRole('textbox', { name: 'Notes' }),
+    'Referred by a friend',
+  )
+  await user.click(screen.getByRole('button', { name: 'Add application' }))
+
+  expect(onSubmit).toHaveBeenCalledOnce()
+  expect(screen.getByRole('textbox', { name: 'Company' })).toHaveValue('Acme')
+  expect(screen.getByRole('textbox', { name: 'Role' })).toHaveValue('Engineer')
+  expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue(
+    'Referred by a friend',
+  )
 })
 
 test('setting a date on a draft switches its status to applied', () => {

@@ -144,7 +144,7 @@ test('the add form stays open and empties after a successful add', async () => {
 
   expect(await screen.findByText('Application added')).toBeVisible()
   expect(addToggle()).toHaveAttribute('aria-expanded', 'true')
-  expect(screen.getByRole('textbox', { name: 'Company' })).toHaveValue('')
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Company' })).toHaveValue(''))
 })
 
 test('a successful add shows a success toast', async () => {
@@ -174,6 +174,41 @@ test('a failed add shows the server error message', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Company is required',
   )
+})
+
+test('a failed add keeps the form filled in', async () => {
+  const user = userEvent.setup()
+  stubFetch(sampleApplications, {
+    post: () =>
+      new Response(JSON.stringify({ error: 'internal server error' }), { status: 500 }),
+  })
+  renderView()
+  await screen.findByRole('button', { name: /Acme/ })
+
+  await addApplication(user)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('internal server error')
+  expect(screen.getByRole('textbox', { name: 'Company' })).toHaveValue('Globex')
+  expect(screen.getByRole('textbox', { name: 'Role' })).toHaveValue('Engineer')
+})
+
+test('the add form clears when only the reload fails', async () => {
+  const user = userEvent.setup()
+  const fetchMock = stubFetch(sampleApplications, {
+    post: () => {
+      fetchMock.mockImplementation(
+        async () => new Response(JSON.stringify({ error: 'list failed' }), { status: 500 }),
+      )
+      return new Response(JSON.stringify(sampleApplications[0]), { status: 201 })
+    },
+  })
+  renderView()
+  await screen.findByRole('button', { name: /Acme/ })
+
+  await addApplication(user)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('list failed')
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Company' })).toHaveValue(''))
 })
 
 const mixedApplications: Application[] = [
