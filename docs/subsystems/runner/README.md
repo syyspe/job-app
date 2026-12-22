@@ -27,12 +27,12 @@ Reading alerts is [ad-sources](../ad-sources/README.md); asking Claude is
 
 ## The commands
 
-| Command | `run.lock` | Sandbox check, under `"cli"` |
+| Command | `run.lock` | Sandbox check |
 |---|---|---|
-| `agent:run` | Yes | Runs it if needed; failing skips the model steps |
+| `agent:run` | Yes | — |
 | `agent:collect` | Yes | — |
-| `agent:draft` | Yes | Runs it if needed, whatever `engine` says; failing exits 1 |
-| `agent:evaluate` | No | Must have passed already, or exit 2 |
+| `agent:draft` | Yes | Runs it if needed; failing exits 1 |
+| `agent:evaluate` | No | — |
 | `profile:sync` | No | — |
 
 Each loads its config, prompts and credentials first, so a mistake there exits 2
@@ -51,8 +51,7 @@ directly. Then, in `runDaily`:
    is sooner. Only a deadline written `YYYY-MM-DD` counts. An ad that has one and
    a stored fetch request waits for the deadline alone. A hand-over ad in `ready`
    or `suitable` past its deadline goes too.
-3. **Check** Ollama, then the sandbox. If either fails, steps 4 to 7 are skipped
-   and no ad is touched.
+3. **Check** Ollama. If it fails, steps 4 to 7 are skipped and no ad is touched.
 4. **Sync** the profile, if `syncFolder` is set.
 5. **Pre-screen** the new ads.
 6. **Fetch** the promising ones. It comes here, so that a page is opened only in
@@ -105,7 +104,7 @@ All of these read `config.json` and ignore the keys they don't own:
 | `loadRunnerConfig` | `titleRules`, `evaluation`, `prescreen` | `run`, `collect`, `evaluate` |
 | `loadSourcesConfig` | `sources` | `run`, `collect` |
 | `loadDailyRunConfig` | `handoverWaitDays`, `summary` | `run` |
-| `loadEngineConfig` | `engine`, `api` | `run`, `evaluate` |
+| `loadEngineConfig` | `api`, and the old `engine`, which may only say `"api"` | `run`, `evaluate` |
 | `loadDraftConfig` | `drafting` | `draft` |
 | `loadProfileConfig`, in `agent/profile/` | `ollamaUrl`, `embeddingModel`, `corpus`, `syncFolder` | `run`, `evaluate`, `draft`, `sync` |
 

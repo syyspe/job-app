@@ -124,8 +124,8 @@ Both configs create a fresh temp database, seed it with the user in
 ## Not covered by any test
 
 The real `claude` sandbox. `npm run agent:sandbox-check` probes it against the
-installed CLI. `agent:evaluate` refuses to run on a version that hasn't
-passed; `agent:run` and `agent:draft` run the probes themselves first.
+installed CLI. On a version that hasn't passed, `agent:draft` runs the probes
+itself first.
 
 ## Related
 

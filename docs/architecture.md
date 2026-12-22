@@ -52,7 +52,7 @@ here applies for a job.
       └────────────────────────────────┘
 
  agent/runner/ ──► alert mailbox (IMAP), summary mail (SMTP), job sites (HTTP)
-              ──► Claude: `claude -p`, or the Claude API
+              ──► Claude: the Claude API; `claude -p` for drafting
               ──► agent/profile/ ──► index file, Ollama on the LAN
 ```
 
@@ -62,9 +62,9 @@ here applies for a job.
   (`@file server/lib/agentRunner.ts`): a fixed script per kind, no shell, and
   an allowlist of environment variables. The only request value on the command
   line is a draft's ad id.
-- **A model step's only tool is `search_profile`.** Under `claude -p` that is
-  the MCP server in `agent/profile/`; on the Claude API the runner answers it
-  in-process.
+- **A model step's only tool is `search_profile`.** For drafting, on
+  `claude -p`, that is the MCP server in `agent/profile/`; for the pre-screen
+  and evaluation, on the Claude API, the runner answers it in-process.
 
 **Imports.** `server/`, `src/` and `agent/` import none of the other parts.
 `mcp/` imports `server/types.ts` only. `agent/runner/` may import

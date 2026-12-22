@@ -16,18 +16,18 @@ to change anything here changes this file in the same PR. The feature's goals ar
         │                  promising → dismissed (§9, §10)
         ├─ 3. Fetch        promising or clicked ads via PoliteHttp → ready
         │                  (a hand-over ad can also be pasted by the user)
-        ├─ 4. Evaluate     one sandboxed `claude -p` per ad → suitable | unsuitable
+        ├─ 4. Evaluate     one Claude API conversation per ad → suitable | unsuitable
         ├─ 5. Draft        `agent:draft` only, never the daily run: one
         │                  sandboxed `claude -p` per ad → validated JSON
         ├─ 6. Save         POST /api/ads/:id/draft → application with status `draft`
         └─ 7. Report       one summary email → POST /api/ads/reported
 
- `claude -p` steps reach only `search_profile` → local index + LAN Ollama
+ Model steps reach only `search_profile` → local index + LAN Ollama
 ```
 
 This design refines brief 033 in two places:
 
-- **Fan-out** uses parallel `claude -p` processes rather than subagents, so one
+- **Fan-out** uses a separate conversation per ad rather than subagents, so one
   hostile ad cannot influence the judgement of another.
 - **The timer** is on the Windows side, because this WSL install has no systemd.
 
@@ -78,24 +78,25 @@ For `/sdlc` Stage 1 when pointed at this file:
 A plain Node runner in a new top-level `agent/` directory is what the timer
 starts. It speaks HTTP to the job-app API as `mcp/` does and opens no database.
 
-[`in-app-agent.md`](in-app-agent.md) adds a Claude API engine for the model
-steps and runs started from the UI (streams 049–052).
+[`in-app-agent.md`](in-app-agent.md) holds the contracts for the steps on the
+Claude API and for runs started from the UI (streams 049–052).
 
 | Step | Done by | Model involved |
 |---|---|---|
 | Collect alerts, fetch public ad pages | runner + connectors | no |
 | Screen titles by rules | runner | no |
-| Evaluate an ad | `claude -p` | yes, read-only |
+| Pre-screen an ad | Claude API | yes, read-only |
+| Evaluate an ad | Claude API | yes, read-only |
 | Write a draft | `claude -p` | yes, read-only |
 | Save the draft to job-app | runner | no |
 | Send the summary email | runner | no |
 
-Fan-out: the runner starts one `claude -p` per ad, with a configured
-concurrency limit. Each ad gets a fresh process.
+Fan-out: the runner starts one API conversation per ad, with a configured
+concurrency limit. Drafting takes one named ad, in a fresh `claude -p` process.
 
 ## 2. Agent permissions
 
-| Capability | Runner | `claude -p` steps | Profile search tool |
+| Capability | Runner | Model steps | Profile search tool |
 |---|---|---|---|
 | Mail read and send | yes | no | no |
 | Job-app credentials and writes | yes | no | no |
@@ -103,6 +104,11 @@ concurrency limit. Each ad gets a fresh process.
 | Shell, file write | runner's own state only | no | no |
 | Profile search | no | yes | its local index only |
 | Untrusted ad text | passes it through | reads it as data | no |
+
+An API step can do only what the runner executes for it, which is
+`search_profile` ([`in-app-agent.md`](in-app-agent.md) §4). The rest of this
+section's `claude -p` rules and its gate apply to drafting, the one step that
+runs there.
 
 Every `claude -p` step must:
 
@@ -175,12 +181,11 @@ claude -p "<step prompt>"
    shows no tool call other than the two allowed tools.
 
 It then records `{cliVersion, checkedAt}` in
-`~/.local/state/job-agent/sandbox-check.json`. `agent:evaluate` exits 2 unless
-`claude --version` matches that record, so a CLI update stops evaluation until
-the gate passes again. `agent:draft` refuses the same way. `agent:run` instead
-re-runs the probes itself on the first run after a CLI update and records the
-new version if they pass. If they fail, nothing is recorded, the model steps
-are skipped, and the summary names the failed properties.
+`~/.local/state/job-agent/sandbox-check.json`. When `claude --version` doesn't
+match that record, `agent:draft` re-runs the probes itself and records the new
+version if they pass. If they fail, nothing is recorded and the command exits 1
+naming the failed properties, with the ad untouched. `agent:run` and
+`agent:evaluate` run no `claude -p`, so they check nothing.
 
 The summary recipient is fixed in private config. No value from an ad or a
 model response can select a recipient, file path or status, and a URL is
@@ -196,7 +201,7 @@ synthetic.
 
 | Path | Holds |
 |---|---|
-| `~/.config/job-agent/env` (mode 600) | Mail and job-app secrets: `JOBAPP_API_URL`, `JOBAPP_USERNAME`, `JOBAPP_PASSWORD`, `MAIL_IMAP_HOST`, `MAIL_SMTP_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`; `ANTHROPIC_API_KEY` (only under `engine: "api"`) |
+| `~/.config/job-agent/env` (mode 600) | Mail and job-app secrets: `JOBAPP_API_URL`, `JOBAPP_USERNAME`, `JOBAPP_PASSWORD`, `MAIL_IMAP_HOST`, `MAIL_SMTP_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`; `ANTHROPIC_API_KEY`, for the pre-screen and evaluation |
 | `~/.config/job-agent/config.json` | Recipient, source switches, caps, `handoverWaitDays`, title rules, corpus paths, file name prefix, Ollama URL and embedding model |
 | `~/.config/job-agent/prompts/` | Headless evaluation and drafting rules adapted from the three job application skills |
 | `~/.local/state/job-agent/` | Run lock, mail watermarks, daily counters, unreported source failures, logs |
@@ -414,11 +419,12 @@ state and an `error` adds one to `attempts` and stores `last_error`. It works
 from `new`, `awaiting_handover`, `ready` and `suitable`. The third attempt moves the ad to `failed`
 on the server. Any other same-state request is 409.
 
-The evaluation step's categories are `timeout`, `model_failed` (a non-zero exit
-or `is_error`, a usage limit included), `bad_output` (stdout is not the JSON
-result envelope) and `invalid_result` (the runner's own schema check failed).
-Under `engine: "api"`, [`in-app-agent.md`](in-app-agent.md) §4 maps the API
-outcomes onto the same categories.
+The model steps' categories are `timeout`, `model_failed`, `bad_output` and
+`invalid_result` (the runner's own schema check failed).
+[`in-app-agent.md`](in-app-agent.md) §4 maps the API outcomes onto them. For
+drafting on `claude -p`, `model_failed` is a non-zero exit or `is_error`, a
+usage limit included, and `bad_output` means stdout is not the JSON result
+envelope.
 
 Retrying from `failed` must target the ad's mode, otherwise 409, and resets
 `attempts`, `last_error` and `evaluation`.
@@ -713,8 +719,8 @@ in order:
    no page);
 2. dismiss the expired hand-overs, ads waiting in `awaiting_handover`
    and the hand-over ads in `ready` or `suitable` past their deadline;
-3. one Ollama health check, then the sandbox gate (section 2). If either
-   fails, steps 4–7 are skipped and no ad is touched;
+3. one Ollama health check. If it fails, steps 4–7 are skipped and no ad is
+   touched;
 4. `syncProfile`, only when `syncFolder` is set;
 5. the pre-screen of every source's unscreened ads: hand-over ads in
    `awaiting_handover`, automatic ones in `new`, oldest first under
@@ -747,8 +753,6 @@ sentences the summary uses, a `Kept:` line per kept ad, then `summary: sent`,
 `summary: nothing to report` or `summary: not sent`, and the `api:` line last
 (the run panel reads it). Failed steps also go to stderr. It exits 1 if any
 step or the send failed; a skip alone exits 0, since the summary carries it.
-A sandbox re-verification is printed (`Sandbox re-verified for claude X.`)
-but sends no mail on its own.
 
 **The wrapper.** The scheduled task runs `agent/runner/daily-run.sh`, which
 appends all output to `logs/run-YYYY-MM-DD.log`. If job-app doesn't answer at
@@ -805,7 +809,7 @@ and the agent's pre-screen of each ad.
 
 **What the runner does.**
 
-- The pre-screen is a sandboxed `claude -p` step under the section 2 gate. The
+- The pre-screen is one Claude API conversation per ad. The
   alerts carry no description, so it judges only title, company, location and
   deadline. Its verdict is `promising` or `not_promising` with a reason; an
   `unsure` answer is stored as `promising`. It runs for every source (057),

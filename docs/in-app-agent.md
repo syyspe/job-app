@@ -18,14 +18,15 @@ pipeline (§1), permissions (§2), private configuration (§3) and daily run
         agent/runner  run.ts | collect.ts  ── run.lock: one at a time
                         │
                         ├─ collect, screen, fetch   (unchanged, no model)
-                        └─ pre-screen, evaluate, draft
-                                   │ RunStep, chosen by config `engine`
-                     ┌─────────────┴─────────────┐
-                     ▼                           ▼
-            "cli": sandboxed `claude -p`   "api": Messages API call
-            (§2 of job-search-agent.md,    one tool: search_profile,
-             until 052)                    run in-process
+                        └─ pre-screen, evaluate
+                                   │ RunStep
+                                   ▼
+                          Messages API call, one tool:
+                          search_profile, run in-process
 ```
+
+Drafting is a command of its own, `agent:draft`, and always runs on the
+sandboxed `claude -p` (`job-search-agent.md` §2).
 
 ## Streams
 
@@ -35,12 +36,12 @@ pipeline (§1), permissions (§2), private configuration (§3) and daily run
 | `049-api-steps` | committed | done | — |
 | `050-spend-caps` | committed | done | 049 |
 | `051-run-from-ui` | committed | done | — |
-| `052-retire-claude-p` | committed | in progress | 049, 050, 051 |
+| `052-retire-claude-p` | committed | done | 049, 050, 051 |
 
 The rules for picking the next stream are the ones in
 [`job-search-agent.md` "Picking the next stream"](job-search-agent.md#picking-the-next-stream),
 applied to this table. 049 and 051 don't depend on each other and can run
-as parallel worktrees. 052 also waits for the condition in
+as parallel worktrees. 052 also waited for the condition in
 [Cut-over order](#8-cut-over-order), which the table can't express.
 
 ## 1. Where a run executes
@@ -99,31 +100,25 @@ A UI start and the scheduled run run the same command. A UI start needs the
 PC on and job-app up, which is the existing LAN-reach assumption. Off-LAN
 access is out of scope.
 
-## 3. The engine switch
+## 3. What each step runs on
 
-A new top-level config key, owned by 049, read by `agent:run`,
-`agent:evaluate` and `agent:draft`:
+The pre-screen and evaluation run on the Claude API, in `agent:run` and
+`agent:evaluate`. Drafting always runs on the sandboxed `claude -p`, in
+`agent:draft`, and reads none of the `api` config.
 
-```json
-{ "engine": "cli" }
-```
-
-`"cli"` (the default) or `"api"`. Any other value exits 2 with one stderr
-line.
-
-- Under `"cli"`, nothing changes: the steps run through
-  `agent/runner/lib/sandbox.ts`, and the sandbox gate and its version check
-  apply as in `job-search-agent.md` §2.
-- Under `"api"`, each step's `RunStep` (`agent/runner/lib/evaluate.ts`,
+- Each API step's `RunStep` (`agent/runner/lib/evaluate.ts`,
   `(input: string) => Promise<SandboxResult>`) is the API step in §4. The
-  step code (`evaluateAd`, `prescreenAd`, `writeDraft`) and the `SandboxResult`
-  shape don't change, so the runs, caps and summary see no difference.
-- Under `"api"`, `agent:evaluate` and `agent:draft` don't require a recorded
-  sandbox check, and `agent:run` neither runs nor re-runs the probes. The
-  Ollama health check still runs, because the `search_profile` tool needs
-  it.
+  step code (`evaluateAd`, `prescreenAd`, `writeDraft`) can't tell which of
+  the two it runs on.
+- `agent:run` and `agent:evaluate` involve no sandbox, so they check none. The
+  Ollama health check still runs, because the `search_profile` tool needs it.
+- The sandbox and its version check (`job-search-agent.md` §2) apply to
+  `agent:draft` only.
 
-`claude -p` keeps working, and stays the default, until 052 removes it.
+Until 052 a config key, `engine`, chose between `"cli"` and `"api"`. It
+chooses nothing now. `"api"` is still accepted, so an older config keeps
+working. Any other value exits 2 with one stderr line: a config that asks for
+the subscription must not silently spend API credits.
 
 ## 4. The API step
 
@@ -161,8 +156,8 @@ Each step call is one Messages conversation:
 
 No sandbox is needed, because the call can do only what the runner
 executes for it, and the runner executes only `searchIndexFile`.
-`job-search-agent.md` §2's "every `claude -p` step must" list applies to the
-`"cli"` engine only.
+`job-search-agent.md` §2's "every `claude -p` step must" list applies to
+drafting only.
 
 **Failure mapping** onto the existing `FailureCategory`
 (`agent/runner/lib/sandbox.ts`):
@@ -191,7 +186,7 @@ within the run: the run prints an `evaluation failed: <title>, <source>:
 model_failed — <detail>` line (`drafting failed:`, `pre-screen failed:` for
 those steps), and the summary shows it beside an ad that reached `failed` in
 that run. The server stores only the category. When an authentication or permission error stops
-the run, it's handled like today's failed sandbox gate: the remaining ads
+the run, no further model step starts: the remaining ads
 stay queued and the summary names the problem (`Claude API: authentication
 failed`).
 
@@ -221,9 +216,9 @@ the API as a 4xx and counts as `model_failed`, its detail naming the model.
 **The key.** `ANTHROPIC_API_KEY` goes in `~/.config/job-agent/env`, beside
 the existing keys (`job-search-agent.md` §3's table gains this row in 049).
 The runner reads it with `util.parseEnv`, as it reads the others, never
-from `process.env`, so `sandboxEnv`'s exclusion of it under `"cli"` still
-holds. It's required only under `engine: "api"`. Missing then, it exits 2
-with one stderr line.
+from `process.env`, so `sandboxEnv`'s exclusion of it for drafting still
+holds. `agent:run` and `agent:evaluate` require it: without it they exit 2
+with one stderr line. `agent:draft` doesn't read it.
 
 **Spend** is controlled in three layers.
 
@@ -261,7 +256,7 @@ with one stderr line.
    cost as it arrives, so a crash loses at most one response. Months before
    the previous one are dropped on write. A run checks the month before its
    first model step and before each new one. At or over the cap, the
-   remaining model steps are skipped like a failed gate, and the summary
+   remaining model steps are skipped, and the summary
    names it (`API monthly cap reached: $30.00 of $30.00`).
 
    The summary email gains one line, `Claude API: $<run> this run, $<month>
@@ -331,21 +326,23 @@ scope.
 
 ## 8. Cut-over order
 
-1. **049** and **051**, in either order or in parallel. After 049, the user
-   sets `engine: "api"` and the key, and runs the daily run on the API.
-   `"cli"` remains one config edit away.
-2. **050**, after 049. Its cost line joins the run panel if 051 has
-   landed, or in 051's own PR if 050 lands first.
-3. **052**, only after 049–051 are done **and** the API engine has carried
-   the daily run for two weeks without falling back to `"cli"`. 052 removes
-   the `"cli"` engine and the `engine` key, the sandbox gate, the probes and
-   canary, the `search_profile` MCP wiring for steps, `fakeClaude.ts`, and
-   the README and spec sections that describe them. The category rename
-   is already done: 054 renamed `cli_failed` to `model_failed`. The
-   `search_profile` stdio server (`npm run profile:mcp`) stays, because
-   Claude Desktop uses it.
+Done. The order was:
 
-Until 052, `claude -p` is a working fallback at every step of this order.
+1. **049** and **051**, in either order or in parallel. After 049, the user
+   set `engine: "api"` and the key, and ran the daily run on the API, with
+   `"cli"` one config edit away.
+2. **050**, after 049.
+3. **052**, after 049–051 and two weeks of daily runs on the API. It removed
+   the `"cli"` engine, the choice the `engine` key made (§3) and the sandbox
+   check from `agent:run` and `agent:evaluate`.
+
+`claude -p`, its sandbox, the probes and canary, the version record,
+`agent:sandbox-check` and the steps' `search_profile` MCP wiring stay, because
+drafting runs on them (058). So does the `search_profile` stdio server
+(`npm run profile:mcp`), which Claude Desktop also uses.
+
+There is no fallback engine. In an API outage ads stay queued or are retried,
+and an ad whose third evaluation attempt fails can be retried from the inbox.
 
 ## 9. Out of scope
 
