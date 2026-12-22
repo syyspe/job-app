@@ -227,6 +227,16 @@ test('a text the API refuses as too large is too_large, and the ad stays', async
   expect(fake.ads[0]).toMatchObject({ state: 'new', attempts: 0, body: null })
 })
 
+test('any other refusal of a text is a CliError naming the request', async () => {
+  fake.ads.push(fakeAd({ id: 1 }))
+  fake.transitionFailsFor = 1
+
+  await expect(client().storeAdText(1, { body: 'Text' })).rejects.toMatchObject({
+    exitCode: 1,
+    message: 'job-app POST /api/ads/1/transition: 500 internal server error',
+  })
+})
+
 test('marks ads reported', async () => {
   fake.ads.push(fakeAd({ id: 1, state: 'drafted' }), fakeAd({ id: 2, state: 'failed' }))
 
