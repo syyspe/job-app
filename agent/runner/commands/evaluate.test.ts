@@ -112,6 +112,14 @@ test('an unverified CLI version exits 2 with the command to run', async () => {
   expect(jobApp.logins).toBe(0)
 })
 
+test('a config that still says "cli" exits 2 before logging in to job-app', async () => {
+  writeConfig(fixture, { ...config, engine: 'cli' })
+  const path = join(fixture.dir.root, '.config/job-agent/config.json')
+
+  expectOneLineError(await run(), 2, `${path}: engine: only "api" is supported: remove the key`)
+  expect(jobApp.logins).toBe(0)
+})
+
 test('an unreachable job-app exits 1', async () => {
   fixture.dir.write('.config/job-agent/env', `JOBAPP_API_URL=${UNREACHABLE_URL}\nJOBAPP_USERNAME=u\nJOBAPP_PASSWORD=p\nANTHROPIC_API_KEY=sk-test\n`)
 
