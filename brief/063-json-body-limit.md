@@ -18,14 +18,16 @@ same ad, before the ones queued behind it. This was read from the code
 
 ## What done looks like
 
-1. An attachment text or ad text well over 100 kB saves.
-2. There is still a limit, and a body over it is a JSON 413.
+1. An attachment text and an ad text of 500 kB both save.
+2. The limit is 1 MB (1,048,576 bytes) for every JSON body, and a body over
+   it is a JSON 413 with `error` and `requestId`.
 3. An ad the API refuses as too large counts as a failed attempt on that ad,
    and the fetch step goes on to the next one.
 
 ## Approach
 
-Set one explicit limit in `app.ts`. Point 3 is needed whatever the limit is.
+Set one explicit limit in `app.ts`. Login is parsed before the session check,
+so anonymous requests get the same 1 MB, which is accepted. Point 3 is needed whatever the limit is.
 Three server tests send 150 to 200 kB and expect a 413, so they change with
 the limit.
 
@@ -41,11 +43,13 @@ part of its text without saying so.
 
 - `066-api-404-and-port` also changes `server/app.ts`, and
   `067-retire-fetch-request` the fetch step. Both wait for this one.
-
-## Open questions
-
-- The limit itself. 1 MB is the starting suggestion. Login is parsed
-  before the session check, so the limit also applies to anonymous requests.
+- `062-save-conflicts` may be in flight. It changes how an application is
+  saved, and shares no production code with this one. Both may change
+  `server/routes/applications.test.ts`, here only the 413 test, and the
+  gotchas in `docs/subsystems/applications/README.md`, here only the one on
+  the 100 kB limit. The later one to merge keeps both changes.
+- `061-run-ownership` is in flight and changes agent runs. The only page both
+  may touch is `docs/subsystems/api-core/README.md`, in different gotchas.
 
 ---
 
