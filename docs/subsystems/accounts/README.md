@@ -71,7 +71,10 @@ removes the user's applications first, then the user, then the stored files.
 
 On the page, `AdminView` holds the data and `UserList` and `UserRow` only
 display it. The role select and the agent-access checkbox act on the first
-click. Reset and delete open a second step inside the row.
+click. Reset and delete open a second step inside the row. The "Add a user" form
+clears only when the user was added, so a taken username leaves the typed text
+in place. It shares `useAddForm` with the application form, see
+[web-core](../web-core/README.md#calling-the-api).
 
 ## The first user
 
@@ -93,8 +96,6 @@ if any is missing. It can be run again safely:
   blocks it, and nothing is deleted. See
   [data-model](../../data-model.md#gotchas).
 - **An admin who resets their own password is logged out** at the next request.
-- **The "Add a user" form clears even if the request fails**, so a taken
-  username has to be typed again.
 - **Nothing limits login attempts.**
 
 ## Tests
@@ -102,7 +103,7 @@ if any is missing. It can be run again safely:
 `server/routes/auth.test.ts` and `users.test.ts`, `server/lib/passwords.test.ts`
 and `seed.test.ts`, and a component test beside `LoginForm`, `AdminView`,
 `UserForm`, `UserList` and `UserRow`. `loginAs` in `server/test/auth.ts` gives
-a server test its cookie.
+a server test its cookie. End to end: `auth`, `admin` and `addForms` in `e2e/`.
 
 ## Related
 

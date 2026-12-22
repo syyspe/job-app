@@ -57,8 +57,8 @@ open:
 - `open` — areas known to need a doc that nobody has written yet. A file here
   has a home but isn't covered; the coverage line counts it separately.
 
-That is 176 files, by `git ls-files` with these pathspecs: `agent/` 76,
-`src/` 46, `server/` 43, `mcp/` 10 and `index.html`.
+That is 177 files, by `git ls-files` with these pathspecs: `agent/` 76,
+`src/` 47, `server/` 43, `mcp/` 10 and `index.html`.
 
 Excluded on purpose, so that a test edit never marks a doc stale:
 
