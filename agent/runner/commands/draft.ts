@@ -1,6 +1,6 @@
 // npm run agent:draft -- <ad id> — drafts an application for one suitable ad,
-// always on the sandboxed claude -p, whatever config's engine key says. The
-// server spawns it when the user clicks Draft.
+// always on the sandboxed claude -p. The server spawns it when the user
+// clicks Draft.
 import { join } from 'node:path'
 import { CliError, runCommand } from '../../lib/cliError.ts'
 import { configPath, envPath, promptsDir, stateDir } from '../../lib/paths.ts'

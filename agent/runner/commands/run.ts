@@ -25,15 +25,11 @@ import { createPoliteHttp } from '../lib/politeHttp.ts'
 import { PRESCREEN_FRAMING, PRESCREEN_PROMPT, PRESCREEN_SCHEMA, prescreenAd } from '../lib/prescreen.ts'
 import { buildSystemPrompt } from '../lib/prompts.ts'
 import { loadDailyRunConfig, loadRunnerConfig, loadSourcesConfig } from '../lib/runnerConfig.ts'
-import { ensureSandboxVerified } from '../lib/sandboxCheck.ts'
 import { failureLines, runOutputLines } from '../lib/runOutput.ts'
-import { runProbes } from '../lib/sandboxProbes.ts'
 import { sendMail } from '../lib/smtp.ts'
 import { CONNECTORS } from '../lib/sources/index.ts'
 import type { SourceConnector } from '../lib/sources/types.ts'
 import { createRunnerState, localDate } from '../lib/state.ts'
-
-const CLAUDE_BIN = 'claude'
 
 // Everything read from config, prompts and env, before the lock is taken.
 function loadSetup(env: Env) {
@@ -80,20 +76,12 @@ function prescreenOptions(setup: Setup): DailyRunOptions['prescreen'] {
   return { config: setup.runner.prescreen, prescreen: (ad) => prescreenAd(ad, runStep) }
 }
 
-// Under "api" no sandbox is involved, so there is nothing to verify.
-function gate(setup: Setup): DailyRunOptions['gate'] {
-  if (setup.engine.kind === 'api') return async () => null
-  const probes = () => runProbes({ claudeBin: CLAUDE_BIN, env: process.env, timeoutMs: 180000 })
-  return () => ensureSandboxVerified({ claudeBin: CLAUDE_BIN, stateDir: setup.stateDir, runProbes: probes, now: () => new Date() })
-}
-
-function modelOptions(setup: Setup): Pick<DailyRunOptions, 'evaluation' | 'gate' | 'budget'> {
+function modelOptions(setup: Setup): Pick<DailyRunOptions, 'evaluation' | 'budget'> {
   const { engine } = setup
   const evaluate = { prompt: EVALUATION_PROMPT, systemPrompt: setup.evaluatePrompt, schema: EVALUATION_SCHEMA }
   const runEvaluateStep = engine.stepFor({ step: 'evaluation', ...evaluate, timeoutMs: setup.runner.evaluation.timeoutMs })
   return {
     evaluation: { config: setup.runner, evaluate: (ad) => evaluateAd(ad, runEvaluateStep) },
-    gate: gate(setup),
     budget: engine.budget,
   }
 }

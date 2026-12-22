@@ -1,4 +1,5 @@
 import type { HealthResult } from '../profile/lib/ollama.ts'
+import { createRunBudget } from '../runner/lib/apiBudget.ts'
 import type { DailyRunOptions } from '../runner/lib/dailyRun.ts'
 import type { EvaluationOutcome } from '../runner/lib/evaluate.ts'
 import { createJobAppClient } from '../runner/lib/jobApp.ts'
@@ -11,6 +12,7 @@ import { startFakeJobApp } from './fakeJobApp.ts'
 import type { FakeJobApp } from './fakeJobApp.ts'
 import { fakeMailbox } from './fakeMailbox.ts'
 import type { FakeMailbox } from './fakeMailbox.ts'
+import { memoryLedger } from './memoryLedger.ts'
 import { makeTempDir } from './tempDir.ts'
 
 export const suitable: EvaluationOutcome = {
@@ -26,7 +28,6 @@ const ON = { enabled: true, termsCheckedOn: '2026-11-23', dailyOpenCap: 20, minD
 
 export interface Overrides {
   health?: HealthResult
-  gate?: DailyRunOptions['gate']
   budget?: DailyRunOptions['budget']
   send?: DailyRunOptions['send']
   openMailbox?: DailyRunOptions['openMailbox']
@@ -73,8 +74,7 @@ function fixtureOptions(fixture: Omit<DailyRunFixture, 'options' | 'close'>, ove
     collect: { connectors: [], sources: {}, titleRules: [], today: '2026-11-20' },
     handoverWaitDays: 7,
     checkHealth: async () => (steps.push('health'), overrides.health ?? { ok: true }),
-    gate: overrides.gate ?? (async () => (steps.push('gate'), { version: '9.9.9', reverified: false })),
-    budget: overrides.budget,
+    budget: overrides.budget ?? createRunBudget({ perRunUsd: 3, monthlyUsd: 30, prices: {}, ledger: memoryLedger() }),
     sync: null,
     prescreen: {
       config: { concurrency: 1, perRunCap: 10, timeoutMs: 1000 },

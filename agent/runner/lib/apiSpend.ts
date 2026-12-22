@@ -3,8 +3,8 @@ import { localDate, readState, writeState } from './state.ts'
 
 const ledgerSchema = z.object({ months: z.record(z.string(), z.number()) })
 
-// Claude API spend per local month, shared by every command on the API
-// engine. Each call re-reads the file, so a month rolling over mid-run and a
+// Claude API spend per local month, shared by every command that calls
+// it. Each call re-reads the file, so a month rolling over mid-run and a
 // parallel command both stay right.
 export interface SpendLedger {
   monthTotal: () => number

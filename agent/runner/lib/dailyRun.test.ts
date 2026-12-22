@@ -42,7 +42,7 @@ test('steps run in order, nothing is drafted, and the kept ad is in the summary'
 
   const report = await runDaily(options())
 
-  expect(steps).toEqual(['collect', 'health', 'gate', 'evaluate', 'send'])
+  expect(steps).toEqual(['collect', 'health', 'evaluate', 'send'])
   expect(report.sent).toBe(true)
   expect(report.failures).toEqual([])
   expect(fake.ads[0].state).toBe('suitable')
@@ -67,7 +67,7 @@ test('a waiting hand-over is pre-screened, then fetched on request, then evaluat
 
   const report = await runDaily(options())
 
-  expect(steps).toEqual(['collect', 'health', 'gate', 'prescreen', 'fetch', 'evaluate', 'send'])
+  expect(steps).toEqual(['collect', 'health', 'prescreen', 'fetch', 'evaluate', 'send'])
   expect(report.fetch?.fetching).toEqual({ ready: 1, duplicate: 0, gone: 0, retrying: 0, failed: 0, blocked: 0 })
   expect(fake.ads[0]).toMatchObject({ state: 'suitable', prescreen: { verdict: 'promising', reason: 'Test work.' } })
   expect(sent[0].text).toContain('Pre-screening found 1 interesting job title and set aside 0. Evaluation kept 1 of 1.')
@@ -78,7 +78,7 @@ test('a new automatic ad is pre-screened, fetched because it is promising, then 
 
   const report = await runDaily(options())
 
-  expect(steps).toEqual(['collect', 'health', 'gate', 'prescreen', 'fetch', 'evaluate', 'send'])
+  expect(steps).toEqual(['collect', 'health', 'prescreen', 'fetch', 'evaluate', 'send'])
   expect(report.fetch?.auto.ready).toBe(1)
   expect(fake.ads[0]).toMatchObject({ state: 'suitable', body: 'The fetched ad.' })
 })
@@ -92,7 +92,7 @@ test('a not-promising ad is dismissed, not fetched, and listed with its job-site
 
   await runDaily(options({ prescreen: async () => notPromising }))
 
-  expect(steps).toEqual(['collect', 'health', 'gate', 'prescreen', 'send'])
+  expect(steps).toEqual(['collect', 'health', 'prescreen', 'send'])
   expect(fake.ads[0].state).toBe('dismissed')
   expect(sent[0].subject).toBe('job agent: 0 kept, 1 set aside')
   expect(sent[0].text).toContain('Set aside by the pre-screen:\n- Seller, Example Oy — A sales role.\n  Ad: https://auto.example/1\n')
@@ -108,7 +108,7 @@ test('a failed dismissal is a pre-screen failure, and the later steps still run'
   const report = await runDaily(options({ prescreen: async () => notPromising }))
 
   expect(report.failures).toEqual([{ step: 'pre-screen', message: 'job-app POST /api/ads/1/transition: 500 internal server error' }])
-  expect(steps).toEqual(['collect', 'health', 'gate', 'prescreen', 'evaluate', 'send'])
+  expect(steps).toEqual(['collect', 'health', 'prescreen', 'evaluate', 'send'])
   expect(fake.ads[0]).toMatchObject({ state: 'new', prescreen: { verdict: 'not_promising' } })
   expect(sent[0].text).toContain('Pre-screening failed: job-app POST /api/ads/1/transition: 500 internal server error')
 })
@@ -121,7 +121,7 @@ test('a pre-screen alone makes the summary worth sending', async () => {
   const report = await runDaily(options())
 
   expect(report.sent).toBe(true)
-  expect(steps).toEqual(['collect', 'health', 'gate', 'prescreen', 'send'])
+  expect(steps).toEqual(['collect', 'health', 'prescreen', 'send'])
 })
 
 test('nothing to report sends no mail', async () => {
@@ -222,33 +222,6 @@ test('Ollama down still collects and expires, skips the model steps and reports 
   expect(sent[0].text).toContain('Pre-screening and evaluation were skipped: Ollama health check failed: unreachable')
 })
 
-test('a gate failure skips the model steps with its message', async () => {
-  fake.ads.push(
-    fakeAd({ id: 1, state: 'ready' }),
-    fakeAd({
-      id: 2,
-      source: 'fetching',
-      sourceMode: 'handover',
-      state: 'awaiting_handover',
-      fetchRequestedAt: '2026-11-20 09:00:00',
-      firstSeenAt: '2026-11-20 08:00:00',
-    }),
-  )
-  const gate = async () => {
-    throw new CliError(1, 'sandbox check failed for claude 9.9.9: no Bash')
-  }
-
-  const report = await runDaily(options({ gate }))
-
-  expect(report.skipped).toEqual({ step: 'model steps', message: 'sandbox check failed for claude 9.9.9: no Bash' })
-  expect(report.failures).toEqual([])
-  expect(steps).toEqual(['collect', 'health', 'send'])
-  expect(report.prescreen).toBeNull()
-  expect(report.fetch).toBeNull()
-  expect(fake.ads.map((ad) => ad.state)).toEqual(['ready', 'awaiting_handover'])
-  expect(sent[0].text).toContain('Pre-screening and evaluation were skipped: sandbox check failed for claude 9.9.9: no Bash')
-})
-
 test('an unreachable mailbox is a failure, and later steps still run', async () => {
   fake.ads.push(fakeAd({ id: 1, state: 'ready' }))
   const openMailbox = async () => {
@@ -258,7 +231,7 @@ test('an unreachable mailbox is a failure, and later steps still run', async () 
   const report = await runDaily(options({ openMailbox }))
 
   expect(report.failures).toEqual([{ step: 'collect', message: 'cannot reach mailbox at imap.mail.example' }])
-  expect(steps).toEqual(['health', 'gate', 'evaluate', 'send'])
+  expect(steps).toEqual(['health', 'evaluate', 'send'])
   expect(sent[0].text).toContain('Reading the alert emails failed: cannot reach mailbox at imap.mail.example')
   expect(sent[0].text).not.toContain('new email')
 })
@@ -308,16 +281,6 @@ test('an error that is not a CliError propagates', async () => {
   }
 
   await expect(runDaily(options({ evaluate }))).rejects.toThrow('bug')
-})
-
-test('a gate resolving null runs the model steps with no sandbox recorded', async () => {
-  fake.ads.push(fakeAd({ id: 1, state: 'ready', firstSeenAt: '2026-11-20 08:00:00' }))
-
-  const report = await runDaily(options({ gate: async () => (steps.push('gate'), null) }))
-
-  expect(steps).toEqual(['collect', 'health', 'gate', 'evaluate', 'send'])
-  expect(report.sandbox).toBeNull()
-  expect(report.stopped).toBeNull()
 })
 
 test('an evaluation that fails an ad into failed puts its detail on its sentence', async () => {

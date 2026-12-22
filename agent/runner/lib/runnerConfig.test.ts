@@ -217,28 +217,41 @@ describe('loadEngineConfig', () => {
   const price = { inputPerMTok: 1, outputPerMTok: 5, cacheWritePerMTok: 1.25, cacheReadPerMTok: 0.1 }
   const allPrices = { 'claude-haiku-5-5': price, 'claude-sonnet-5-5': price }
 
-  test('no engine key is cli, with the default models, effort and cap', () => {
-    const path = writeConfig({ corpus: [] })
+  test('no engine key loads the API settings', () => {
+    const path = writeConfig({ corpus: [], api: { prices: allPrices } })
 
     expect(loadEngineConfig(path)).toEqual({
-      engine: 'cli',
-      api: {
-        models: { prescreen: 'claude-haiku-5-5', evaluation: 'claude-sonnet-5-5' },
-        effort: { prescreen: 'low', evaluation: 'medium' },
-        perRunUsd: 3,
-        monthlyUsd: 30,
-        prices: {},
-      },
+      models: { prescreen: 'claude-haiku-5-5', evaluation: 'claude-sonnet-5-5' },
+      effort: { prescreen: 'low', evaluation: 'medium' },
+      perRunUsd: 3,
+      monthlyUsd: 30,
+      prices: allPrices,
     })
   })
 
-  test('api with a price for every model loads', () => {
+  test('engine "api" is still accepted', () => {
     const path = writeConfig({ engine: 'api', api: { prices: allPrices, effort: { prescreen: 'medium' } } })
 
-    const config = loadEngineConfig(path)
+    expect(loadEngineConfig(path)).toMatchObject({ effort: { prescreen: 'medium', evaluation: 'medium' } })
+  })
 
-    expect(config.engine).toBe('api')
-    expect(config.api.effort).toEqual({ prescreen: 'medium', evaluation: 'medium' })
+  test('engine "cli" is an exit-2 error saying to remove the key', () => {
+    const path = writeConfig({ engine: 'cli', api: { prices: allPrices } })
+
+    expect(() => loadEngineConfig(path)).toThrow(
+      expect.objectContaining({ exitCode: 2, message: `${path}: engine: only "api" is supported: remove the key` }),
+    )
+  })
+
+  test('no engine key and no prices is an exit-2 error naming the model', () => {
+    const path = writeConfig({ corpus: [] })
+
+    expect(() => loadEngineConfig(path)).toThrow(
+      expect.objectContaining({
+        exitCode: 2,
+        message: `${path}: api.prices.claude-haiku-5-5: no price for a model api.models names`,
+      }),
+    )
   })
 
   test.each([
@@ -266,11 +279,5 @@ describe('loadEngineConfig', () => {
         message: `${path}: api.prices.claude-sonnet-5-5: no price for a model api.models names`,
       }),
     )
-  })
-
-  test('cli with no prices loads', () => {
-    const path = writeConfig({ engine: 'cli' })
-
-    expect(loadEngineConfig(path).engine).toBe('cli')
   })
 })

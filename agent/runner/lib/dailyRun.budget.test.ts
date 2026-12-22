@@ -35,7 +35,7 @@ test('a budget stopping mid-evaluation starts no further step and the summary na
 
   const report = await runDaily(opts)
 
-  expect(fixture.steps).toEqual(['collect', 'health', 'gate', 'evaluate', 'send'])
+  expect(fixture.steps).toEqual(['collect', 'health', 'evaluate', 'send'])
   expect(report.evaluation?.queued).toBe(1)
   expect(report.stopped).toEqual({ step: 'model steps', message: 'API run cap reached at $3.00' })
   expect(report.failures).toEqual([])
@@ -81,7 +81,7 @@ test('a month already at its cap starts no model step and the summary names it',
 
   const report = await runDaily(fixture.options({ budget }))
 
-  expect(fixture.steps).toEqual(['collect', 'health', 'gate', 'send'])
+  expect(fixture.steps).toEqual(['collect', 'health', 'send'])
   expect(report.stopped).toEqual({ step: 'model steps', message: 'API monthly cap reached: $30.00 of $30.00' })
   expect(report.apiSpend).toBeNull()
   expect(report.failures).toEqual([])

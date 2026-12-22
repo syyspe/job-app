@@ -1,13 +1,14 @@
 # Sandbox
 
-<!-- sources: agent/runner/lib/sandbox*.ts agent/runner/commands/draft.ts agent/runner/commands/evaluate.ts agent/runner/commands/run.ts agent/runner/commands/sandboxCheck.ts -->
+<!-- sources: agent/runner/lib/sandbox*.ts agent/runner/commands/draft.ts agent/runner/commands/sandboxCheck.ts -->
 
 Up: [model-steps](../README.md) · Index: [content plan](../../../content-plan.md)
 
 ## Purpose
 
-Runs a model step as a `claude -p` process that can read an untrusted ad but do
-nothing with it except search the profile and answer. The contract is in
+Runs the drafting step as a `claude -p` process that can read an untrusted ad
+but do nothing with it except search the profile and answer. The pre-screen and
+evaluation run on the Claude API and never come here. The contract is in
 [job-search-agent](../../../job-search-agent.md), section 2.
 
 ## Key files
@@ -17,7 +18,7 @@ nothing with it except search the profile and answer. The contract is in
 | `@file agent/runner/lib/sandbox.ts` | Arguments, environment, the process and its result |
 | `@file agent/runner/lib/sandboxProbes.ts` | The two real runs and how they are judged |
 | `@file agent/runner/lib/sandboxCanary.ts` | Project files a step must ignore |
-| `@file agent/runner/lib/sandboxCheck.ts` | The record of the version that passed, and the two gates |
+| `@file agent/runner/lib/sandboxCheck.ts` | The record of the version that passed, and `agent:draft`'s gate |
 
 ## How a step is confined
 
@@ -74,12 +75,8 @@ If all pass, `sandbox-check.json` in the state folder gets the CLI version.
 
 | Caller | When the version differs |
 |---|---|
-| `agent:evaluate` (`requirePassedCheck`) | Exits 2 |
-| `agent:run`, `agent:draft` (`ensureSandboxVerified`) | Runs the probes, and goes on if they pass |
+| `agent:draft` (`ensureSandboxVerified`) | Runs the probes, and goes on if they pass |
 | `agent:sandbox-check` | Always runs them |
-
-With `engine: "api"`, `agent:evaluate` and `agent:run` skip the gate.
-`agent:draft` never does.
 
 ## Gotchas
 
@@ -98,12 +95,13 @@ With `engine: "api"`, `agent:evaluate` and `agent:run` skip the gate.
 ## Tests
 
 `sandbox.test.ts` runs `agent/test/fakeClaude.ts` to check flags, environment,
-folder, timeout and results. `sandboxCheck.test.ts` covers the record and both
-gates, and `sandboxProbes.test.ts` the judging of agent types. None starts the
+folder, timeout and results. `sandboxCheck.test.ts` covers the record and the
+gate, and `sandboxProbes.test.ts` the judging of agent types. None starts the
 real CLI, and the probes weren't run for this page.
 
 ## Related
 
 - [profile-corpus](../../profile-corpus/README.md) — the server behind
   `search_profile`
-- [runner](../../runner/README.md) — what the daily run does when the gate fails
+- [runner](../../runner/README.md) — the commands, and which of them need the
+  check

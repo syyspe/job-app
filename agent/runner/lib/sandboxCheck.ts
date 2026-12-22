@@ -40,13 +40,6 @@ export function writeCheckRecord(stateDir: string, record: CheckRecord): void {
   writeFileSync(recordPath(stateDir), `${JSON.stringify(record, null, 2)}\n`)
 }
 
-// Evaluation runs only on a CLI version the sandbox check has passed against.
-export function requirePassedCheck(claudeBin: string, stateDir: string): void {
-  const version = installedVersion(claudeBin)
-  if (readCheckRecord(stateDir)?.cliVersion === version) return
-  throw new CliError(2, `sandbox not verified for claude ${version}: run npm run agent:sandbox-check`)
-}
-
 export interface VerifyOptions {
   version: string
   stateDir: string
@@ -74,8 +67,8 @@ export interface EnsureOptions {
   now: () => Date
 }
 
-// agent:run's gate: after a CLI update it runs the probes itself instead of
-// refusing. A failure records nothing, so the next run probes again.
+// agent:draft's gate: after a CLI update it runs the probes itself instead of
+// refusing. A failure records nothing, so the next draft probes again.
 export async function ensureSandboxVerified(options: EnsureOptions): Promise<{ version: string; reverified: boolean }> {
   const version = installedVersion(options.claudeBin)
   if (readCheckRecord(options.stateDir)?.cliVersion === version) return { version, reverified: false }

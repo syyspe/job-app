@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, test } from 'vitest'
 import { memoryLedger } from '../../test/memoryLedger.ts'
-import { createRunBudget, responseCost, UNLIMITED } from './apiBudget.ts'
+import { createRunBudget, responseCost } from './apiBudget.ts'
 
 const price = { inputPerMTok: 3, outputPerMTok: 15, cacheWritePerMTok: 3.75, cacheReadPerMTok: 0.3 }
 
@@ -49,12 +49,6 @@ test('an explicit stop wins over the cap and keeps its first reason', () => {
 
   expect(budget.canStart()).toBe(false)
   expect(budget.stopReason()).toBe('Claude API: authentication failed')
-})
-
-test('the unlimited budget always starts', () => {
-  expect(UNLIMITED.canStart()).toBe(true)
-  expect(UNLIMITED.stopReason()).toBeNull()
-  expect(UNLIMITED.spend()).toBeNull()
 })
 
 test('a charge counts toward both the run and the month', () => {

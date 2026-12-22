@@ -19,7 +19,6 @@ function report(fields: Partial<DailyReport> = {}): DailyReport {
   return {
     collect: null,
     dismissed: null,
-    sandbox: null,
     sync: null,
     prescreen: null,
     fetch: null,
@@ -97,11 +96,6 @@ describe('opening', () => {
 
   test('nothing evaluated says nothing', () => {
     expect(lines({ evaluation: evaluation() })).toEqual([])
-  })
-
-  test('a re-verified sandbox is named, a passing one is not', () => {
-    expect(lines({ sandbox: { version: '2.1.0', reverified: true } })).toEqual(['Sandbox re-verified for claude 2.1.0.'])
-    expect(lines({ sandbox: { version: '2.1.0', reverified: false } })).toEqual([])
   })
 })
 

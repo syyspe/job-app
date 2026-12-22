@@ -127,7 +127,7 @@ keep by hand.
 | [profile-corpus](subsystems/profile-corpus/README.md) | Done | The profile index, its search and its commands |
 | [runner](subsystems/runner/README.md) | Done | The daily run, runner config and state, job-app client, sync, summary mail |
 | [ad-sources](subsystems/ad-sources/README.md) | Done | Mailbox, connectors, title rules, page fetching |
-| [model-steps](subsystems/model-steps/README.md) | Done | Pre-screen, evaluation and drafting; the two engines, spend caps, sandbox |
+| [model-steps](subsystems/model-steps/README.md) | Done | Pre-screen, evaluation and drafting; how each runs, spend caps, sandbox |
 
 ### Tier 3 — modules (`docs/subsystems/<name>/modules/`)
 
@@ -151,7 +151,7 @@ link to them instead of restating them.
 | Doc | Status | Covers |
 |---|---|---|
 | [job-search-agent](job-search-agent.md) | Kept | Contracts of streams 033–040: pipeline, permissions, private config, ad data, connectors, daily run |
-| [in-app-agent](in-app-agent.md) | Kept, live: 052 is open | Contracts of streams 048–052: engines, spend, runs from the UI, cut-over |
+| [in-app-agent](in-app-agent.md) | Kept | Contracts of streams 048–052: steps on the Claude API, spend, runs from the UI, cut-over |
 | [ad-inbox-review](ad-inbox-review.md) | Kept | The 2026-11-23 review that led to the later inbox streams |
 
 ## Project-specific checks

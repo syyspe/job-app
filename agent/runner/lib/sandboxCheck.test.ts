@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { join } from 'node:path'
 import { makeTempDir } from '../../test/tempDir.ts'
 import type { TempDir } from '../../test/tempDir.ts'
-import { ensureSandboxVerified, readCheckRecord, requirePassedCheck, verifySandbox, writeCheckRecord } from './sandboxCheck.ts'
+import { ensureSandboxVerified, readCheckRecord, verifySandbox, writeCheckRecord } from './sandboxCheck.ts'
 
 // fakeClaude.ts reports version 9.9.9.
 const fakeClaude = join(import.meta.dirname, '..', '..', 'test', 'fakeClaude.ts')
@@ -19,29 +19,10 @@ afterEach(() => {
   dir.remove()
 })
 
-test('a record for the installed version passes', () => {
+test('a written record reads back', () => {
   writeCheckRecord(stateDir, { cliVersion: '9.9.9', checkedAt: '2026-11-19T10:00:00.000Z' })
 
   expect(readCheckRecord(stateDir)).toEqual({ cliVersion: '9.9.9', checkedAt: '2026-11-19T10:00:00.000Z' })
-  expect(() => requirePassedCheck(fakeClaude, stateDir)).not.toThrow()
-})
-
-test('no record exits 2 with the command to run', () => {
-  expect(() => requirePassedCheck(fakeClaude, stateDir)).toThrow(
-    expect.objectContaining({ exitCode: 2, message: 'sandbox not verified for claude 9.9.9: run npm run agent:sandbox-check' }),
-  )
-})
-
-test('a record for another version exits 2', () => {
-  writeCheckRecord(stateDir, { cliVersion: '9.9.8', checkedAt: '' })
-
-  expect(() => requirePassedCheck(fakeClaude, stateDir)).toThrow(expect.objectContaining({ exitCode: 2 }))
-})
-
-test('a missing CLI exits 2 naming it', () => {
-  expect(() => requirePassedCheck(join(dir.root, 'no-claude'), stateDir)).toThrow(
-    expect.objectContaining({ exitCode: 2, message: `${join(dir.root, 'no-claude')} not found on PATH` }),
-  )
 })
 
 const now = () => new Date('2026-11-20T18:00:00.000Z')
@@ -85,11 +66,12 @@ test('an updated CLI is probed once and the record rewritten', async () => {
   expect(readCheckRecord(stateDir)?.cliVersion).toBe('9.9.9')
 })
 
-test('a missing CLI rejects naming it and runs no probe', async () => {
+test('a missing CLI exits 2 naming it and runs no probe', async () => {
   const probes = vi.fn(passing)
   const claudeBin = join(dir.root, 'no-claude')
 
   await expect(ensureSandboxVerified({ claudeBin, stateDir, runProbes: probes, now })).rejects.toMatchObject({
+    exitCode: 2,
     message: `${claudeBin} not found on PATH`,
   })
   expect(probes).not.toHaveBeenCalled()
