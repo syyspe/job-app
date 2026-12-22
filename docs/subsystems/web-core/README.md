@@ -18,7 +18,7 @@ and [accounts](../accounts/README.md).
 | Call an API route from the UI | Add a function to `@file src/lib/api.ts`; run it through `useApiAction` |
 | Add a screen | `View` and `NAV_ITEMS` in `@file src/components/NavBar.tsx`, then `@file src/App.tsx` |
 | Show a message | `useToast` from `@file src/lib/toast.ts` |
-| Format a date | `@file src/lib/dates.ts`; read [Times](#gotchas) first |
+| Format a date or time | `@file src/lib/dates.ts`; see [Dates and times](#dates-and-times) |
 | Find the file a style belongs in | [Styling](#styling) |
 | Page a list | `paginate` in `@file src/lib/paging.ts` with `Pagination` |
 
@@ -65,6 +65,16 @@ from the response, and polling takes over from there.
 seconds and errors for 8. Errors are announced at once (`role="alert"`),
 successes politely.
 
+## Dates and times
+
+`dates.ts` shows everything in the browser's time zone, in `en-GB` format:
+
+- `formatTimestamp` (date and time) and `formatDay` (date only) take a time from
+  the API. One without a zone marker is a database time and is read as UTC.
+  Agent run times carry a `Z`.
+- `formatDate` takes a plain date such as a deadline. It has no zone, and the
+  day never shifts.
+
 ## Styling
 
 A CSS value belongs to exactly one file. `main.tsx` imports `index.css` and
@@ -93,11 +103,6 @@ label is capitalised, through maps such as `STATUS_LABELS` and `ROLE_LABELS`.
 
 ## Gotchas
 
-- **Database times show as UTC without saying so.** The API sends
-  `YYYY-MM-DD HH:MM:SS` in UTC, and `formatTimestamp` parses it as local time.
-  An application's "Created" and "Updated" are therefore off by the UTC offset.
-  Agent run times carry a `Z` and are right. Confirmed by running it on
-  2026-12-22.
 - **Any login failure reads "Invalid username or password"**, including a
   server that is down.
 - **`logout` ignores the server's answer.** The UI shows the login form even if
