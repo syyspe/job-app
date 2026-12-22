@@ -129,14 +129,12 @@ keep by hand.
 
 ### Tier 3 — modules (`docs/subsystems/<name>/modules/`)
 
-Candidates. Pass 2 confirms each or drops it.
-
 | Doc | Status | Covers |
 |---|---|---|
-| [migrations](subsystems/api-core/modules/migrations.md) | Planned | Startup migrations: order, and the table rebuilds SQLite forces, including the seed's own, whose copy of `applications` lacks `archived` |
-| [markdown-edits](subsystems/applications/modules/markdown-edits.md) | Planned | Edited copies of `.md` attachments, and `[[ASK:qN]]` answers |
-| [ad-states](subsystems/ad-inbox/modules/ad-states.md) | Planned | Transitions, attempts, duplicates, and when stored text is cleared |
-| [sandbox](subsystems/model-steps/modules/sandbox.md) | Planned | How `claude -p` is confined, and the check that proves it |
+| [migrations](subsystems/api-core/modules/migrations.md) | Done | Startup migrations: order, and the table rebuilds SQLite forces, including the seed's own, whose copy of `applications` lacks `archived` |
+| [markdown-edits](subsystems/applications/modules/markdown-edits.md) | Done | Edited copies of `.md` attachments, and `[[ASK:qN]]` answers |
+| [ad-states](subsystems/ad-inbox/modules/ad-states.md) | Done | Transitions, attempts, duplicates, and when stored text is cleared |
+| [sandbox](subsystems/model-steps/modules/sandbox.md) | Done | How `claude -p` is confined, and the check that proves it |
 
 ### Stream contracts and records (`docs/`)
 
@@ -158,7 +156,7 @@ link to them instead of restating them.
 
 1. Tier 1: `architecture`, `data-model`, `testing`. Written.
 2. Tier 2: all ten pages. Written.
-3. Tier 3, in the order of their parents.
+3. Tier 3: all four pages. Written.
 
 ### Still to change outside `docs/`
 
@@ -206,3 +204,4 @@ the baseline, audits, larger restructurings.
 | 2026-12-22 | `docs-baseline` | Pass 2, Tier 1: `data-model` and `testing` written; `architecture` written above its old text, minus the parts the two new pages took over. No rows added or removed | exit 0; 15/172 covered, 157 more in open areas; 7 docs |
 | 2026-12-22 | `docs-baseline` | Pass 2, Tier 2, first part: seven pages written, `api-core`, `web-core`, `accounts`, `applications`, `ad-inbox`, `mcp`, `profile-corpus`; their old text removed from `architecture`. No rows added or removed, no corrections to Tier 1. Left in this tier: `ad-sources`, `model-steps`, `runner`, then its re-scan | exit 0; 112/172 covered, 60 more in open areas; 14 docs |
 | 2026-12-22 | `docs-baseline` | Pass 2, Tier 2, second part: `ad-sources`, `model-steps` and `runner` written; the last old text removed from `architecture`, now Done; `open` emptied and the planned scope deleted. Re-scan of the tier: no rows added or removed, no corrections to Tier 1. Tier 2 is done; next Tier 3's four candidates | exit 0; 172/172 covered, 0 in open areas; 17 docs |
+| 2026-12-22 | `docs-baseline` | Pass 2, Tier 3: `migrations`, `markdown-edits`, `ad-states` and `sandbox` written. Re-scan: no rows added or removed. One correction pushed up: `ad-inbox` now says that attempts are counted across steps. Pass 2 is done; next Pass 3, the audit | exit 0; 172/172 covered, 0 in open areas; 21 docs |

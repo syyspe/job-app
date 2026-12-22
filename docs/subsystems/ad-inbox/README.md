@@ -55,7 +55,8 @@ automatic source's ads go straight from `new` to `ready`.
 - **`drafted` is reachable only through the draft route**, so no ad is marked
   drafted without an application.
 - **Moving an ad to the state it is already in records a failed attempt.** It
-  needs an `error`, and the third attempt moves the ad to `failed`.
+  needs an `error`, and the third attempt, counted across all steps, moves the
+  ad to `failed`.
 - **The text is kept only while a later step needs it.** Entering any final
   state, or `failed`, clears it.
 - **A fetched page only fills an empty company or deadline**, never replaces one.
