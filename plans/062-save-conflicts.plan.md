@@ -113,14 +113,15 @@ Client:
    the others`, `checks the rules across fields on the merged result`, `an empty
    object changes nothing, updated_at included`, `rejects a malformed change
    with 400`, `404s for an unknown id and for another user's application`,
-   `401s with no cookie`
+   `401s with no cookie`, `an upload or an edited attachment since doesn't
+   refuse the save`
 2. PATCH refuses a stale edit: `mergeChanges` collects every field whose `from`
    isn't the row's value and throws `HttpError(409, 'not saved, changed
    elsewhere: dateApplied, notes')`, with the fields in the order of
    `ApplicationInput`. The conflict check comes before the validation of the
    merged result. — test: in `applications.changes.test.ts`, `a stale from
-   value is a 409 that names every such field, and saves nothing`, `an upload
-   or an edited attachment since doesn't refuse the save`
+   value is a 409 that names every such field, and saves nothing`. Step 1's
+   attachment test guards this step too: it must stay green.
 3. Split the edit form from the add form: create `ApplicationFields.tsx` and
    `ApplicationEditForm.tsx`, move `toInput` and the three `initial` tests, and
    extract `useLoadedApplications`. The edit form still sends the whole input
@@ -173,18 +174,44 @@ them, with `--r-sm`, `--fs-sm` and tighter padding.
 ### The e2e spec
 
 Each test creates its application with `page.request.post`, which shares the
-page's session, with a unique company name and the deadline 2099-01-01. It
-deletes it at the end. After login it sets "Sort by" to Deadline: latest first
+page's session, with a unique company name and the deadline 2099-01-01, and
+keeps its id. `test.afterEach` deletes it with `page.request.delete`, so a
+failed test leaves no row behind: with three to a page, leftovers would push
+the next test's row to page 2. After login it sets "Sort by" to Deadline: latest first
 is the default direction, so the row stays on page 1 whatever other specs add.
 "Elsewhere" is a `page.request.put` with all seven fields, which is what
 `update_application` sends.
 
-After each Save, wait for a toast of either kind and then for
-`networkidle`, attach the screenshot under a stable name, and only then assert.
-That way the shot also exists on the old code. Names: `saved-other-field`,
-`refused-save`, `newer-value`, `saved-again`, `second-save`,
-`saved-after-attachments`, `merged-rule`. The newer-value test attaches
-`newer-value` after the refusal and `saved-again` after the next save.
+A helper in the spec does every save and waits for that one save:
+
+1. Dismiss the toasts on screen, by clicking every `Dismiss: …` button in one
+   `evaluateAll`, so that none expires between finding and clicking it. Wait
+   until none is left. An earlier toast can then not pass for this save's.
+2. Start `page.waitForResponse` for a `PUT` or `PATCH` whose path is
+   `/api/applications/` and the id, then click Save and await the response.
+   Both methods, so that it works on the old code too.
+3. Wait for a `Dismiss: …` button: this save's toast, of either kind.
+4. Wait for what the form shows once the save has settled, given by the test
+   as an `expect` with a 2 second timeout whose failure is caught. A refusal's
+   toast comes before the refetch, so the toast alone is too early. On the old
+   code the state never comes, and the shot is taken after the 2 seconds.
+
+| Shot | Settled when |
+|---|---|
+| `saved-other-field`, `first-save` | Notes has the value from elsewhere |
+| `refused-save`, `newer-value` | the group `Newer value of Notes` is visible |
+| `saved-again` | that group is gone |
+| `merged-rule` | Status is `applied` |
+| `second-save`, `saved-after-attachments` | the toast is enough: it comes after the list has reloaded |
+
+Then attach the screenshot, and only then assert, with ordinary uncaught
+`expect`s. Every shot is taken with `fullPage: true`, so the whole open row is
+in it. No wait uses `networkidle`: once it has fired for a page, it returns at
+once.
+
+The newer-value test attaches `newer-value` after the refusal and `saved-again`
+after the next save. The test that saves twice attaches `first-save` and then
+`second-save`. The other tests attach one shot each.
 
 The merged-rule test starts from a draft that has a date. Elsewhere its status
 becomes applied; the form then clears the date and saves. The server answers
