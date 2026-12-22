@@ -5,6 +5,7 @@ import { ApplicationSort } from './ApplicationSort.tsx'
 import { ArchivedToggle } from './ArchivedToggle.tsx'
 import { Pagination } from './Pagination.tsx'
 import {
+  ApiError,
   createApplication,
   deleteApplication,
   deleteAttachment,
@@ -12,17 +13,23 @@ import {
   getConfig,
   getOpenQuestions,
   listApplications,
+  saveApplicationChanges,
   saveAttachmentText,
   setArchived,
   setAttachmentProfileSync,
-  updateApplication,
   uploadAttachment,
 } from '../lib/api.ts'
 import { useApiAction } from '../lib/apiAction.ts'
+import type { SaveOutcome } from '../lib/applicationEdits.ts'
 import { paginate } from '../lib/paging.ts'
 import { sortApplications } from '../lib/sorting.ts'
 import type { Sort } from '../lib/sorting.ts'
-import type { Application, ApplicationInput, OpenQuestion } from '../types.ts'
+import type {
+  Application,
+  ApplicationChanges,
+  ApplicationInput,
+  OpenQuestion,
+} from '../types.ts'
 
 type Change = (call: () => Promise<unknown>, message: string) => Promise<void>
 type Run = ReturnType<typeof useApiAction>
@@ -31,8 +38,6 @@ function changeHandlers(change: Change) {
   return {
     handleAdd: (input: ApplicationInput) =>
       change(() => createApplication(input), 'Application added'),
-    handleUpdate: (id: number, input: ApplicationInput) =>
-      change(() => updateApplication(id, input), 'Application saved'),
     handleSetArchived: (id: number, archived: boolean) =>
       change(
         () => setArchived(id, archived),
@@ -47,6 +52,33 @@ function changeHandlers(change: Change) {
       ),
     handleRemoveAttachment: (attachmentId: number) =>
       change(() => deleteAttachment(attachmentId), 'Attachment removed'),
+  }
+}
+
+// Reports back to the edit form. `saved` is set before the reload, so a failed
+// reload doesn't leave the form on its old base. After a refusal, `latest` goes to
+// the form alone: a new list could move the open row off the page, and its typed
+// text with it.
+function saveHandler(run: Run, reload: () => Promise<void>) {
+  return async (id: number, changes: ApplicationChanges): Promise<SaveOutcome> => {
+    const outcome: SaveOutcome = {}
+    let refused = false
+    await run(async () => {
+      try {
+        outcome.saved = await saveApplicationChanges(id, changes)
+      } catch (error) {
+        refused = error instanceof ApiError
+        throw error
+      }
+      await reload()
+    }, 'Application saved')
+    if (refused) {
+      await run(async () => {
+        const applications = await listApplications()
+        outcome.latest = applications.find((application) => application.id === id)
+      })
+    }
+    return outcome
   }
 }
 
@@ -93,12 +125,9 @@ function useOpenQuestions(run: Run, expandedId: number | null, applications: App
   return loaded?.applicationId === expandedId ? loaded.list : []
 }
 
-function useApplications(onUnauthorized: () => void) {
+function useLoadedApplications(run: Run) {
   const [applications, setApplications] = useState<Application[]>([])
   const [pageSize, setPageSize] = useState<number | null>(null)
-  const [expandedId, setExpandedId] = useState<number | null>(null)
-  const run = useApiAction(onUnauthorized)
-  const questions = useOpenQuestions(run, expandedId, applications)
 
   async function reload() {
     setApplications(await listApplications())
@@ -113,6 +142,15 @@ function useApplications(onUnauthorized: () => void) {
   useEffect(() => {
     void run(load)
   }, [run])
+
+  return { applications, pageSize, reload }
+}
+
+function useApplications(onUnauthorized: () => void) {
+  const [expandedId, setExpandedId] = useState<number | null>(null)
+  const run = useApiAction(onUnauthorized)
+  const { applications, pageSize, reload } = useLoadedApplications(run)
+  const questions = useOpenQuestions(run, expandedId, applications)
 
   async function change(call: () => Promise<unknown>, message: string) {
     await run(async () => {
@@ -135,6 +173,7 @@ function useApplications(onUnauthorized: () => void) {
     expandedId,
     setExpandedId,
     handleDelete,
+    handleUpdate: saveHandler(run, reload),
     ...changeHandlers(change),
     drafting: { questions, ...attachmentTextHandlers(run, reload) },
   }

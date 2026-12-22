@@ -43,16 +43,17 @@ back to the first screen.
 Components never call `fetch`. A view's data hook goes through two layers:
 
 - **`@file src/lib/api.ts`** has one function per call. It turns a 401 into
-  `UnauthorizedError` and any other failure into an `Error` with the server's
-  message.
+  `UnauthorizedError` and any other failure status into an `ApiError` with the
+  server's message. Any third type means there was no usable answer.
 - **`useApiAction(onUnauthorized)`** in `@file src/lib/apiAction.ts` returns
   `run(task, successMessage?)`. It shows the success toast, or the error's
   message as an error toast. On `UnauthorizedError` it says the session expired
   and calls `onUnauthorized`.
 
 `run` catches everything and resolves either way. A caller that needs to know
-whether the task worked sets a flag inside it, as `onSaveAttachmentText` in
-`ApplicationsView.tsx` does.
+whether the task worked records it inside the task, as `onSaveAttachmentText`
+and `saveHandler` in `ApplicationsView.tsx` do. `saveHandler` also notes whether
+the error was an `ApiError`, and then rethrows it so that `run` shows the toast.
 
 The usual pattern for a change is: call the API, then reload the whole list,
 both inside one `run`. `useUsers`, `useApplications` and `useAds` each do this
@@ -73,7 +74,9 @@ successes politely.
   the API. One without a zone marker is a database time and is read as UTC.
   Agent run times carry a `Z`.
 - `formatDate` takes a plain date such as a deadline. It has no zone, and the
-  day never shifts.
+  day never shifts. It throws on text that isn't a date.
+- `formatDateOrText` is `formatDate` for a value the API may not have checked:
+  text that isn't a valid `YYYY-MM-DD` date comes back as it is.
 
 ## Styling
 

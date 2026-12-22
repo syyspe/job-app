@@ -123,8 +123,8 @@ SQLite row (snake_case, 0/1)  →  mapper in server/models/  →  domain type (c
 `server/types.ts` and `src/types.ts` are separate files kept in step by hand:
 nothing checks one against the other. They differ on purpose in two ways:
 
-- Only the client's has `ApplicationInput` and `UserInput`. The server's
-  copies are in `@file server/lib/validation.ts`, next to the checks. There
+- Only the client's has `ApplicationInput`, `ApplicationChanges` (with its
+  `FieldChange`) and `UserInput`. The server's copies are in `@file server/lib/validation.ts`, next to the checks. There
   `ApplicationInput.status` is a plain `string`.
 - Only the server's has `Ad` (an ad with its text), which the UI never reads.
 
@@ -143,7 +143,16 @@ runner describes only the fields it uses, as zod schemas in
 4. Add it to both `types.ts` files.
 5. If it can be written, add it to the validation and to the `INSERT` or
    `UPDATE`.
-6. If the runner needs it, add it to the schemas in
+6. For a field the user edits on an application, also add it to:
+   - `ApplicationInput` on both sides. `ApplicationChanges` follows from it.
+   - `APPLICATION_FIELDS` in `@file server/lib/validation.ts`. A field missing
+     there is refused as unknown.
+   - `toInput` and `matchesInput` in `@file server/models/application.ts`.
+   - `FIELDS` and `toInput` in `@file src/lib/applicationEdits.ts`. An edit to a
+     field missing from `FIELDS` is never sent. The compiler doesn't notice a
+     field missing from `FIELDS`, `APPLICATION_FIELDS` or `matchesInput`.
+   - `ApplicationFields.tsx`, and `emptyInput` in `ApplicationForm.tsx`.
+7. If the runner needs it, add it to the schemas in
    `@file agent/runner/lib/jobApp.ts`.
 
 ## Gotchas

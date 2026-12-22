@@ -220,19 +220,41 @@
 }
 
 /* The one part of the detail that needs the user, so the one that spends colour;
-   the spine is the list rows' own technique. */
-.open-questions {
+   the spine is the list rows' own technique. A newer value after a refused save
+   needs the user in the same way. */
+.open-questions,
+.newer-value {
   position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  background: var(--accent-tint);
+}
+
+.open-questions {
   gap: var(--s-3);
   padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5);
-  background: var(--accent-tint);
   border-radius: var(--r-md);
 }
 
-.open-questions::before {
+/* Pulled up into the form's gap, so that it reads as part of its field. */
+.newer-value {
+  gap: var(--s-1);
+  margin-top: calc(-1 * var(--s-2));
+  padding: var(--s-2) var(--s-3) var(--s-2) var(--s-4);
+  border-radius: var(--r-sm);
+  color: var(--ink-muted);
+  font-size: var(--fs-sm);
+}
+
+.newer-value-text {
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.open-questions::before,
+.newer-value::before {
   content: '';
   position: absolute;
   inset: 0 auto 0 0;

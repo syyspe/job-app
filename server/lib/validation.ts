@@ -12,6 +12,23 @@ export interface ApplicationInput {
   notes: string
 }
 
+const APPLICATION_FIELDS: readonly string[] = [
+  'company',
+  'role',
+  'dateApplied',
+  'deadline',
+  'status',
+  'link',
+  'notes',
+] satisfies (keyof ApplicationInput)[]
+
+export interface FieldChange {
+  from: string
+  to: string
+}
+
+export type ApplicationChanges = Partial<Record<keyof ApplicationInput, FieldChange>>
+
 export interface UserInput {
   username: string
   password: string
@@ -67,6 +84,23 @@ export function validateInput(body: unknown): ApplicationInput {
   const link = text(fields.link)
   const notes = text(fields.notes)
   return { company, role, dateApplied, deadline, status, link, notes }
+}
+
+function isFieldChange(value: unknown): value is FieldChange {
+  if (typeof value !== 'object' || value === null) return false
+  const { from, to } = value as Record<string, unknown>
+  return typeof from === 'string' && typeof to === 'string'
+}
+
+export function validateChanges(body: unknown): ApplicationChanges {
+  const changes = fieldsOf(body)
+  for (const [field, change] of Object.entries(changes)) {
+    if (!APPLICATION_FIELDS.includes(field)) throw new HttpError(400, `unknown field: ${field}`)
+    if (!isFieldChange(change)) {
+      throw new HttpError(400, `${field} must have a string from and to`)
+    }
+  }
+  return changes as ApplicationChanges
 }
 
 export function validateUserInput(body: unknown): UserInput {

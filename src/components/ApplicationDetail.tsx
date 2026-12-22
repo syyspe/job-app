@@ -1,8 +1,9 @@
-import { ApplicationForm } from './ApplicationForm.tsx'
+import { ApplicationEditForm } from './ApplicationEditForm.tsx'
 import { AttachmentList } from './AttachmentList.tsx'
 import { OpenQuestions } from './OpenQuestions.tsx'
 import { formatTimestamp } from '../lib/dates.ts'
-import type { Application, ApplicationInput, OpenQuestion } from '../types.ts'
+import type { SaveOutcome } from '../lib/applicationEdits.ts'
+import type { Application, ApplicationChanges, OpenQuestion } from '../types.ts'
 
 /** The draft-finishing props: open questions and the .md attachment editor. */
 export interface DraftEditing {
@@ -13,25 +14,13 @@ export interface DraftEditing {
 
 interface ApplicationDetailProps {
   application: Application
-  onUpdate: (input: ApplicationInput) => void
+  onUpdate: (changes: ApplicationChanges) => Promise<SaveOutcome>
   onDelete: () => void
   onUploadAttachment: (file: File) => void
   onSetProfileSync: (attachmentId: number, pending: boolean) => void
   onRemoveAttachment: (attachmentId: number) => void
   onSetArchived: (archived: boolean) => void
   drafting: DraftEditing
-}
-
-function toInput(application: Application): ApplicationInput {
-  return {
-    company: application.company,
-    role: application.role,
-    dateApplied: application.dateApplied,
-    deadline: application.deadline,
-    status: application.status,
-    link: application.link,
-    notes: application.notes,
-  }
 }
 
 interface DetailActionsProps {
@@ -72,10 +61,9 @@ export function ApplicationDetail({
   drafting,
 }: ApplicationDetailProps) {
   return (
-    <ApplicationForm
-      initial={toInput(application)}
-      submitLabel="Save"
-      onSubmit={onUpdate}
+    <ApplicationEditForm
+      application={application}
+      onSave={onUpdate}
       actions={
         <DetailActions
           archived={application.archived}
@@ -96,6 +84,6 @@ export function ApplicationDetail({
         onRemove={onRemoveAttachment}
         editing={{ onLoadText: drafting.onLoadAttachmentText, onSaveText: drafting.onSaveAttachmentText }}
       />
-    </ApplicationForm>
+    </ApplicationEditForm>
   )
 }
