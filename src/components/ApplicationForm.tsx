@@ -18,13 +18,13 @@ interface ApplicationFormProps {
 }
 
 export function ApplicationForm({ submitLabel, onSubmit }: ApplicationFormProps) {
-  const { input, setInput, handleSubmit } = useAddForm(emptyInput, onSubmit)
+  const { input, setInput, adding, handleSubmit } = useAddForm(emptyInput, onSubmit)
 
   return (
     <form onSubmit={handleSubmit}>
       <ApplicationFields input={input} onChange={setInput} />
       <div className="form-actions">
-        <button type="submit" className="button button-primary">
+        <button type="submit" className="button button-primary" disabled={adding}>
           {submitLabel}
         </button>
       </div>

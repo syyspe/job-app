@@ -30,7 +30,7 @@ interface UserFormProps {
 }
 
 export function UserForm({ onSubmit }: UserFormProps) {
-  const { input, setInput, handleSubmit } = useAddForm(emptyInput, onSubmit)
+  const { input, setInput, adding, handleSubmit } = useAddForm(emptyInput, onSubmit)
 
   return (
     <form onSubmit={handleSubmit}>
@@ -57,7 +57,7 @@ export function UserForm({ onSubmit }: UserFormProps) {
         onChange={(role) => setInput({ ...input, role })}
       />
       <div className="form-actions">
-        <button type="submit" className="button button-primary">
+        <button type="submit" className="button button-primary" disabled={adding}>
           Add user
         </button>
       </div>
