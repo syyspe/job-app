@@ -35,7 +35,7 @@ pipeline (§1), permissions (§2), private configuration (§3) and daily run
 | `049-api-steps` | committed | done | — |
 | `050-spend-caps` | committed | done | 049 |
 | `051-run-from-ui` | committed | done | — |
-| `052-retire-claude-p` | committed | open | 049, 050, 051 |
+| `052-retire-claude-p` | committed | in progress | 049, 050, 051 |
 
 The rules for picking the next stream are the ones in
 [`job-search-agent.md` "Picking the next stream"](job-search-agent.md#picking-the-next-stream),
