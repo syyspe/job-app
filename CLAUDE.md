@@ -39,32 +39,26 @@ verifier, Stage 4 and the autopilot run it after Test when it's set.
   service — see README's "Profile corpus" section. `npm run profile:sync`
   copies the attachments marked "Add to profile" into `syncFolder` and
   rebuilds; it also reads job-app credentials from `~/.config/job-agent/env`.
-- Ad evaluation: `npm run agent:sandbox-check` runs real `claude -p` probes
-  against the installed CLI and records the version that passed;
-  `npm run agent:evaluate` screens new ads by title and evaluates ready ones,
-  and under config's `engine: "cli"` (the default) refuses to run until the
-  check has passed for the installed version; `engine: "api"` runs the
-  steps on the Claude API instead and needs `ANTHROPIC_API_KEY` in
-  `~/.config/job-agent/env` — see README's "Engine" section.
-  Both read `~/.config/job-agent/` and need the private prompt
-  `prompts/evaluate.md` — see README's "Ad evaluation" section.
+- Ad evaluation: `npm run agent:evaluate` screens new ads by title and
+  evaluates ready ones on the Claude API. It reads `~/.config/job-agent/` and
+  needs `ANTHROPIC_API_KEY` in its `env`, config's `api.prices` and the
+  private prompt `prompts/evaluate.md` — see README's "Ad evaluation" section.
   `npm run agent:draft -- <ad id>` turns one suitable ad into a draft
-  application, always on `claude -p` whatever `engine` says, under
-  `run.lock`, and re-runs the sandbox check itself after a `claude` update.
-  The UI's Draft button spawns it. It needs `prompts/draft.md` and config's
-  `drafting` key — see README's "Ad drafting" section.
+  application, always on `claude -p`, under `run.lock`, and re-runs the
+  sandbox check itself after a `claude` update. The UI's Draft button spawns
+  it. It needs `prompts/draft.md` and config's `drafting` key — see README's "Ad drafting" section.
+  `npm run agent:sandbox-check` runs that check by hand: real `claude -p`
+  probes against the installed CLI, recording the version that passed.
   `npm run agent:collect` reads the alert mailbox, ingests ads and screens
-  their titles; it fetches no page and runs no `claude -p`, so no gate. It needs
-  the `MAIL_*` keys in `~/.config/job-agent/env` and config's `sources` key —
-  see README's "Alert sources" section.
+  their titles; it fetches no page and asks Claude nothing. It needs the
+  `MAIL_*` keys in `~/.config/job-agent/env` and config's `sources` key — see README's "Alert sources" section.
   `npm run agent:run` is the daily run under `run.lock`: collect, expire
   hand-overs, sync, pre-screen every source's new ads, fetch the promising
   ones, evaluate, then one summary email over SMTP. It never drafts. It
   needs what collect and evaluation need plus `MAIL_SMTP_HOST`, config's
-  `summary.recipient` and the private prompt `prompts/prescreen.md`, and
-  re-runs the sandbox check itself after a `claude` update. Task Scheduler
-  starts it through `agent/runner/daily-run.sh` — see README's "Daily run"
-  section.
+  `summary.recipient` and the private prompt `prompts/prescreen.md`. Task
+  Scheduler starts it through `agent/runner/daily-run.sh` — see README's
+  "Daily run" section.
 
 Expected healthy output for tests: `Test Files N passed / Tests N passed`,
 with no `failed` line. Playwright: `N passed`.

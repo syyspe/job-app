@@ -1,5 +1,5 @@
 // npm run agent:sandbox-check — proves the claude -p sandbox against the
-// installed CLI and records the version it passed for agent:evaluate.
+// installed CLI and records the version it passed for agent:draft.
 import { runCommand } from '../../lib/cliError.ts'
 import { stateDir } from '../../lib/paths.ts'
 import { runProbes } from '../lib/sandboxProbes.ts'

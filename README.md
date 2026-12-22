@@ -213,7 +213,7 @@ is the quickest way to check it by hand before wiring Claude Desktop up.
 material (CVs, cover letters, notes) for the job search agent. Embeddings come
 from an [Ollama](https://ollama.com) service on another machine in the home
 LAN, so no corpus text or query leaves the LAN. `search_profile` is the only
-tool the agent's `claude -p` steps get.
+tool the agent's model steps get.
 
 ### Config
 
@@ -301,12 +301,11 @@ Rebuild after adding, changing or removing corpus files, or after changing
 
 ## Ad evaluation
 
-`agent:evaluate` screens new ads in the inbox by title and evaluates the
-ready ones against your criteria, each ad in its own sandboxed `claude -p`
-process whose only tool is `search_profile`, or, under `engine: "api"`, its
-own Claude API call (see "Engine" below). It needs the profile corpus set up
-as above, the job-app env file, and, under the default `engine: "cli"`, a
-logged-in `claude` CLI on `PATH`.
+`agent:evaluate` screens new ads in the inbox by title and evaluates the ready
+ones against your criteria, each ad in its own Claude API conversation whose
+only tool is `search_profile`, answered in-process from the local index. It
+needs the profile corpus set up as above, with Ollama reachable because the
+tool searches through it, the job-app env file and a Claude API key.
 
 ### Setup
 
@@ -331,41 +330,20 @@ logged-in `claude` CLI on `PATH`.
    `title_rejected`; leave unclear words off the list so those ads get a full
    evaluation. `concurrency` is 1–8. `prescreen` is read only by `agent:run`
    (see "Daily run").
-3. Run `npm run agent:sandbox-check` once, and again **after every `claude`
-   CLI update**. It runs two real `claude -p` probes and the CLI version that passed in
-   `~/.local/state/job-agent/sandbox-check.json`. `agent:evaluate` refuses to
-   run on any other version. This step applies to `engine: "cli"` only (see
-   "Engine" below).
-
-### Engine
-
-The pre-screen and evaluation steps run on one of two engines, picked by
-`engine` in `config.json`. Drafting isn't one of them: it always runs on
-`claude -p` (see "Ad drafting").
-
-- `"cli"`, the default: each step is a sandboxed `claude -p`, as described
-  above.
-- `"api"`: each step is one Claude API conversation whose only tool is
-  `search_profile`, answered in-process from the local index. No sandbox
-  check is needed. Ollama still is, because the tool searches through it.
-
-To use the API engine:
-
-1. Add your key to `~/.config/job-agent/env`. The runner reads it from that
-   file only, never from your shell environment:
+3. Add your Claude API key to `~/.config/job-agent/env`. The runner reads it
+   from that file only, never from your shell environment:
 
    ```sh
    ANTHROPIC_API_KEY=<your key>
    ```
 
-2. Set the engine and the prices in `config.json`. Copy each model's
-   per-million-token prices from Anthropic's pricing page: the repo carries
-   none. Every model `api.models` names needs an entry, or the command exits
-   2. These are the defaults for the other keys:
+4. Set the prices in `config.json`. Copy each model's per-million-token
+   prices from Anthropic's pricing page: the repo carries none. Every model
+   `api.models` names needs an entry, or the command exits 2. These are the
+   defaults for the other keys:
 
    ```json
    {
-     "engine": "api",
      "api": {
        "models": {
          "prescreen": "claude-haiku-5-5",
@@ -385,39 +363,41 @@ To use the API engine:
    `perRunUsd`, no new step starts: the remaining ads stay queued for the
    next run, and the command prints `stopped: API run cap reached at
    $3.00`. An authentication or permission error stops the run's steps the
-   same way. Going back is one edit: `"engine": "cli"`.
+   same way.
 
-3. Set a spend limit in the Anthropic Console above `monthlyUsd`, as a
+5. Set a spend limit in the Anthropic Console above `monthlyUsd`, as a
    backstop in case the runner's own count is ever wrong.
+
+### Claude API
+
+The daily run's pre-screen and evaluation, and `agent:evaluate`, all run on
+the Claude API. Drafting doesn't: see "Ad drafting".
 
 Every API response's cost is also added to a monthly ledger,
 `~/.local/state/job-agent/api-spend.json`, shaped
-`{ "months": { "YYYY-MM": <usd> } }` by local month. Only the current and
-previous months are kept. `agent:evaluate` adds to it too, since it shares
-the engine. Drafting never does. Once the month reaches `monthlyUsd`, no new
-step starts in any command, and the command prints `stopped: API monthly cap
-reached: $30.00 of $30.00` until the next month begins. A ledger that
-isn't valid JSON of that shape exits 2 naming the file: fix or delete it.
+`{ "months": { "YYYY-MM": <usd> } }` by local month. Only the current and previous months are kept.
+`agent:evaluate` adds to it too. Drafting never does. Once the month reaches
+`monthlyUsd`, no new step starts in any command, and the command prints
+`stopped: API monthly cap reached: $30.00 of $30.00` until the next month
+begins. A ledger that isn't valid JSON of that shape exits 2 naming the file:
+fix or delete it.
 
-Under `"api"`, a step whose API call fails (any 4xx, or a 5xx or overload
-after the SDK's retries, or no response) records `model_failed`, the same
-category a failed `claude -p` records. `agent:evaluate` also prints one line
-per failed attempt with the API's status and message, for example
+A step whose API call fails (any 4xx, or a 5xx or overload after the SDK's
+retries, or no response) records `model_failed`. `agent:evaluate` also prints
+one line per failed attempt with the API's status and message, for example
 `evaluation failed: Developer, duunitori: model_failed — 400: … (request
 req_…)`. `agent:run` prints no such line: its output and the daily summary
-show that detail only beside an ad that reached `failed` in the same run. Only the category is stored on the ad; an older
-`cli_failed` value displays as it is.
+show that detail only beside an ad that reached `failed` in the same run. Only
+the category is stored on the ad; an older `cli_failed` value displays as it
+is.
 
 Whenever a daily run made an API call, its summary ends with
 `Claude API: $0.42 this run, $4.12 this month of $30.00` before the job-app
 link, and its last stdout line is `api: $0.42 run, $4.12 month`. The run
-panel shows those figures beside a finished run. The CLI engine keeps no
-ledger and prints no such line.
+panel shows those figures beside a finished run.
 
 ### Commands
 
-- `npm run agent:sandbox-check` — prints `pass` or `FAIL` for each sandbox
-  property and exits 1 on any failure, recording nothing.
 - `npm run agent:evaluate` — moves `new` ads to `title_rejected`, or to
   `awaiting_handover` for a hand-over source, and leaves automatic ones
   `new`. It then checks Ollama: if Ollama is down, it prints
@@ -432,14 +412,14 @@ ledger and prints no such line.
 
 `agent:draft` turns one `suitable` ad into a job-app application with status
 `draft`. You pick the ad with its **Draft** button in the ad inbox, or name
-its id from a terminal. Drafting always runs on the sandboxed `claude -p`,
-on your Claude subscription, whatever `engine` says, and spends no API
-credits. The step writes a cover letter, a tailored CV, a
-fit summary and the open questions as JSON. The runner checks them, builds
-three `.md` attachments (the saved ad, the cover letter and the CV) and
-creates the application in one call to `POST /api/ads/:id/draft`. Nothing in
-the agent can submit an application. The setup from "Ad evaluation" applies,
-including the sandbox check.
+its id from a terminal. Drafting always runs on the sandboxed `claude -p`, on
+your Claude subscription, and spends no API credits. The step writes a cover
+letter, a tailored CV, a fit summary and the open questions as JSON. The
+runner checks them, builds three `.md` attachments (the saved ad, the cover
+letter and the CV) and creates the application in one call to
+`POST /api/ads/:id/draft`. Nothing in the agent can submit an application. It needs
+the profile corpus, the job-app env file and a logged-in `claude` CLI on
+`PATH`.
 
 ### Setup
 
@@ -472,9 +452,16 @@ including the sandbox check.
    files into a folder listed in `corpus` with the label `facts`, then run
    `npm run profile:index`. The step finds them through `search_profile`.
    Nothing it writes about you comes from anywhere else.
+4. Optionally run `npm run agent:sandbox-check`. It runs two real `claude -p`
+   probes and records the CLI version that passed in
+   `~/.local/state/job-agent/sandbox-check.json`. `agent:draft` runs the same
+   probes itself on any other version, so the first draft after a `claude`
+   update takes longer.
 
-### Command
+### Commands
 
+- `npm run agent:sandbox-check` — prints `pass` or `FAIL` for each sandbox
+  property and exits 1 on any failure, recording nothing.
 - `npm run agent:draft -- <ad id>` drafts that ad. A missing or malformed
   id exits 2 with `usage: npm run agent:draft -- <ad id>`. It takes
   `run.lock` like the daily run, so while another run holds it the command
@@ -509,8 +496,8 @@ including the sandbox check.
 
 `agent:collect` reads new job alert emails from a mailbox used for nothing
 else, turns them into ads in the inbox and screens their titles. It fetches
-no ad page: `agent:run` does that after the pre-screen. It runs no
-`claude -p` step, so it needs no sandbox check. The sources are:
+no ad page: `agent:run` does that after the pre-screen. It asks Claude
+nothing, so it needs no API key. The sources are:
 
 | Id | Site | Mode |
 |---|---|---|
@@ -652,10 +639,6 @@ and alert sources must already be set up. Drafting is not needed: no
      repository's absolute path. `-i` makes bash read `~/.bashrc`, which is
      where node and `NODE_EXTRA_CA_CERTS` come from.
 
-The first run after a `claude` update re-runs the sandbox check by itself.
-If the check fails, the model steps are skipped until it passes, and
-the summary says why. Under `engine: "api"` there is no sandbox check.
-
 ### Command
 
 - `npm run agent:run` takes `~/.local/state/job-agent/run.lock` and refuses
@@ -677,12 +660,11 @@ the summary says why. Under `engine: "api"` there is no sandbox check.
   `summary: sent | not sent | nothing to report` line and, when the Claude
   API was used, an `api:` line last. A step that fails (the mailbox or
   job-app unreachable, say) is also printed to stderr, and the later steps
-  still run. If Ollama is unreachable or the sandbox check fails, the
-  pre-screen, fetch and evaluation are skipped and no ad is touched. Under
-  `engine: "api"`, reaching `api.perRunUsd` or `api.monthlyUsd` (a month
-  already at its cap starts no model step), or an API authentication or
-  permission error starts no further model step, and the remaining ads stay
-  queued.
+  still run. If Ollama is unreachable, the pre-screen, fetch and evaluation
+  are skipped and no ad is touched. Reaching `api.perRunUsd` or
+  `api.monthlyUsd` (a month already at its cap starts no model step), or an
+  API authentication or permission error starts no further model step, and
+  the remaining ads stay queued.
 
   The summary's subject is `job agent: N kept, M set aside` (or `job agent:
   nothing new`), plus the number of problems when there are any. The body
