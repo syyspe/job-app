@@ -153,6 +153,7 @@ link to them instead of restating them.
 | [job-search-agent](job-search-agent.md) | Kept | Contracts of streams 033–040: pipeline, permissions, private config, ad data, connectors, daily run |
 | [in-app-agent](in-app-agent.md) | Kept | Contracts of streams 048–052: steps on the Claude API, spend, runs from the UI, cut-over |
 | [ad-inbox-review](ad-inbox-review.md) | Kept | The 2026-11-23 review that led to the later inbox streams |
+| [baseline-bugs](baseline-bugs.md) | Kept | Streams 061–067: the bugs the documentation baseline found, their order, state and decisions |
 
 ## Project-specific checks
 
