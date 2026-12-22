@@ -1,0 +1,133 @@
+# Testing
+
+<!-- sources: vite.config.ts playwright.config.ts playwright.prod.config.ts e2e/login.ts e2e/fixtures/ src/test/setupTests.ts .github/workflows/claude-review.yml -->
+
+Up: [architecture](architecture.md) · Index: [content plan](content-plan.md)
+
+Where each kind of test lives, what it runs against, and which helpers exist.
+The helper folders are left out of the inventory, so `doc-check` won't notice
+when a helper changes: update the tables here when you add or remove one.
+
+## Where to look
+
+| I am testing | Put it in | Start from |
+|---|---|---|
+| A React component or hook | Beside it, `src/**/*.test.tsx` | [Client tests](#client-tests) |
+| An API route | Beside it, `server/routes/*.test.ts` | [Server tests](#server-tests) |
+| A migration | `server/lib/migrations.test.ts` | An old-shape table built by hand |
+| An MCP tool | Beside it, `mcp/tools/*.test.ts` | `startHarness` |
+| A runner step or module | Beside it, `agent/runner/lib/*.test.ts` | The [agent fakes](#agent-tests) |
+| A command, as a process | Beside it, `agent/*/commands/*.test.ts` | `runNode` |
+| A user's path through the real app | `e2e/*.spec.ts` | [End-to-end tests](#end-to-end-tests) |
+
+## Running
+
+| Command | Runs |
+|---|---|
+| `npm test -- --maxWorkers=2` | Every Vitest test, once |
+| `npm test -- <path>` | The files whose path matches |
+| `npm run test:watch` | Vitest, watching |
+| `npm run test:e2e` | Playwright against the dev servers it starts |
+| `npm run test:e2e:prod` | The same specs against `npm start`, the production build |
+
+Keep the two workers. WSL here has only about 300 ephemeral ports, and the
+tests that listen on port 0 can use them up. `CLAUDE.md`, "Things Claude gets
+wrong here", describes the symptom and what to do.
+
+CI runs no tests. Its one workflow reviews pull requests.
+
+## Vitest
+
+`@file vite.config.ts` sets the four include globs (`src/`, `server/`, `mcp/`,
+`agent/`), jsdom as the default environment and `src/test/setupTests.ts` as
+the setup file. That file adds the jest-dom matchers and unmounts after each
+test.
+
+- **Tests outside `src/` start with `// @vitest-environment node`.** Without
+  that line they run in jsdom. The tests in `agent/runner/lib/sources/` don't
+  have it.
+- `vitest` globals are off: import `test`, `expect` and `vi`.
+- No test uses `vi.mock`. Code takes what it depends on as arguments, and
+  tests pass fakes or real local servers.
+
+### Client tests
+
+Most components take data and callbacks as props, so their tests render them
+directly. The views and hooks that load data (`App`, `ApplicationsView`,
+`AdsView`, `AdminView`, `useAgentRuns`) run the real `src/lib/api.ts` over a
+stubbed global `fetch` (`vi.stubGlobal`).
+
+### Server tests
+
+Route tests use no mocks: a real `createApp` on port 0, a database in a temp
+folder and real HTTP, with the session cookie passed by hand.
+
+| Helper | Gives you |
+|---|---|
+| `server/test/auth.ts` | `loginAs`: logs in, returns the cookie header |
+| `server/test/adsApi.ts` | `withAdsApi`: an app, two users and their cookies around each test, plus helpers to ingest and move ads. For the `ads.*.test.ts` files |
+| `server/test/fakeChild.ts` | `fakeChild`: a child process whose output and exit the test controls, for agent runs |
+
+### MCP tests
+
+`mcp/test/harness.ts` has `startHarness`: the real API on port 0 and a real
+MCP client linked in memory. `callTool`, `textOf` and `jsonOf` call a tool and
+read its answer. Only `mcp/`'s harness and tests import `server/` code beyond
+`types.ts`.
+
+### Agent tests
+
+Nothing here reaches a real mailbox, job site, model or Ollama.
+
+| Helper in `agent/test/` | Stands in for |
+|---|---|
+| `fakeJobApp.ts`, `fakeJobAppAds.ts` | The job-app API over HTTP: records requests and can fail on demand. It copies the server's ad rules by hand, so change both together |
+| `fakeOllama.ts` | Ollama over HTTP, with repeatable vectors. `UNREACHABLE_URL` is one that refuses |
+| `fakeClaude.ts` | The `claude` CLI: an executable that records how it was called |
+| `fakeAnthropic.ts` | The Claude API client, answering from a script |
+| `fakeSmtp.ts` | A mail server that can refuse, drop or hang |
+| `fakeMailbox.ts` | The alert mailbox, in memory |
+| `fakeSources.ts` | The polite HTTP client; also `fixture` and `alert` for connector tests |
+| `memoryLedger.ts` | The API spend file |
+| `fakeRunHolder.ts` | A live process holding `run.lock` |
+
+| Helper in `agent/test/` | Sets up |
+|---|---|
+| `tempDir.ts` | A temp folder to write files into |
+| `profileFixture.ts` | A temp `HOME` with corpus, config and fake Ollama; `runNode` runs a command as a process |
+| `dailyRunFixture.ts` | Everything `runDaily` needs, recording each step and sent mail |
+| `runCommandFixture.ts` | The script `cliError.test.ts` spawns |
+| `fakeHttp.ts` | JSON helpers for `fakeJobApp` |
+
+`agent/runner/lib/sources/fixtures/` holds one alert email and one ad page per
+source. They are synthetic: don't paste real ones in.
+
+## End-to-end tests
+
+Both configs create a fresh temp database, seed it with the user in
+`e2e/credentials.ts`, and set `PAGE_SIZE` to 3 so a few rows fill a page.
+
+| | `playwright.config.ts` | `playwright.prod.config.ts` |
+|---|---|---|
+| Serves | Vite on 5173, API on 3001 | The built app and API on 3002 |
+| Port already taken | Fails | Reuses what is there, unless `CI` is set |
+
+- **Check port 3002 first.** With the production config, anything already
+  listening there gets tested instead of this branch.
+- **Specs share one database and can run in parallel.** Create rows with
+  unique names, and don't assert totals.
+- `e2e/login.ts` has `logIn` and `logInAs`.
+- **Runs are stubs.** `AGENT_RUNNER_ROOT` points at `e2e/fixtures/runner/`,
+  which has `run.ts` and `collect.ts` but no `draft.ts`. A spec that starts a
+  draft run needs that stub added.
+
+## Not covered by any test
+
+The real `claude` sandbox. `npm run agent:sandbox-check` probes it against the
+installed CLI. `agent:evaluate` refuses to run on a version that hasn't
+passed; `agent:run` and `agent:draft` run the probes themselves first.
+
+## Related
+
+- [architecture](architecture.md)
+- [data-model](data-model.md)

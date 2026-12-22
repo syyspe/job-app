@@ -401,11 +401,11 @@ isn't valid JSON of that shape exits 2 naming the file: fix or delete it.
 
 Under `"api"`, a step whose API call fails (any 4xx, or a 5xx or overload
 after the SDK's retries, or no response) records `model_failed`, the same
-category a failed `claude -p` records. The command also prints one line per
-failed attempt with the API's status and message, for example
+category a failed `claude -p` records. `agent:evaluate` also prints one line
+per failed attempt with the API's status and message, for example
 `evaluation failed: Developer, duunitori: model_failed — 400: … (request
-req_…)`, and the daily summary shows that detail beside an ad that reached
-`failed` in the same run. Only the category is stored on the ad; an older
+req_…)`. `agent:run` prints no such line: its output and the daily summary
+show that detail only beside an ad that reached `failed` in the same run. Only the category is stored on the ad; an older
 `cli_failed` value displays as it is.
 
 Whenever a daily run made an API call, its summary ends with
@@ -847,8 +847,8 @@ git paths.
   scan finds nothing new, then an audit. Several sessions; it runs only when
   you type it.
 
-In job-app, `docs/` predates this process and has no content plan yet, so
-`doc-check.py` stops at its absence until `/document-baseline` has run.
+In job-app the baseline was written in December 2026. The stream contracts that
+predate it are kept as they were; the content plan lists them.
 
 ## Repository layout
 
