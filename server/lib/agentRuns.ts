@@ -6,7 +6,7 @@ import type { AgentRunRow } from '../models/agentRun.ts'
 import type { AgentRun, RunRequest } from '../types.ts'
 import type { RunnerSpawner } from './agentRunner.ts'
 import type { Logger } from './logger.ts'
-import { processIdentity } from './processIdentity.ts'
+import { isAlive, processIdentity } from './processIdentity.ts'
 
 // 64 KiB, counted in characters; the tail is what explains how a run ended.
 const OUTPUT_CAP = 65536
@@ -83,13 +83,22 @@ export function startRun(db: Database.Database, { request, userId, runner, log }
   return runById(db, id)
 }
 
-// Their children died with the previous server process.
+// A run whose server is still alive is left open: another server may share the
+// database. A run from before owners were recorded has none, and is closed.
 export function closeInterruptedRuns(db: Database.Database): number {
-  const result = db
-    .prepare(
-      `UPDATE agent_runs SET finished_at = ?, output = substr(output || ?, ?)
-       WHERE finished_at IS NULL`,
-    )
-    .run(new Date().toISOString(), '(server restarted)\n', -OUTPUT_CAP)
-  return result.changes
+  const openRuns = db.prepare('SELECT id, owner FROM agent_runs WHERE finished_at IS NULL').all() as Pick<
+    AgentRunRow,
+    'id' | 'owner'
+  >[]
+  const interrupted = openRuns.filter(({ owner }) => owner === null || !isAlive(owner))
+  // finished_at is checked again: another server starting now may have closed it.
+  const close = db.prepare(
+    `UPDATE agent_runs SET finished_at = ?, output = substr(output || ?, ?)
+     WHERE id = ? AND finished_at IS NULL`,
+  )
+  let closed = 0
+  for (const { id } of interrupted) {
+    closed += close.run(new Date().toISOString(), '(server restarted)\n', -OUTPUT_CAP, id).changes
+  }
+  return closed
 }
