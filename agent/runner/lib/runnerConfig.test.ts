@@ -280,10 +280,4 @@ describe('loadEngineConfig', () => {
       }),
     )
   })
-
-  test('cli with no prices loads', () => {
-    const path = writeConfig({ engine: 'cli' })
-
-    expect(loadEngineConfig(path).engine).toBe('cli')
-  })
 })

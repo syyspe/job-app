@@ -38,7 +38,7 @@ export function loadRunnerConfig(path: string): RunnerConfig {
 }
 
 // Only agent:draft reads the drafting key, so agent:evaluate runs without it.
-// Drafting always runs on claude -p, so the engine keys don't name it.
+// Drafting always runs on claude -p, so the api key doesn't name it.
 export function loadDraftConfig(path: string): DraftConfig {
   return parseConfigFile(path, draftConfigSchema).drafting
 }
@@ -108,7 +108,9 @@ const DEFAULT_MODELS = { prescreen: 'claude-haiku-5-5', evaluation: 'claude-sonn
 const DEFAULT_EFFORT = { prescreen: 'low', evaluation: 'medium' } as const
 
 const engineConfigSchema = z.object({
-  engine: z.enum(['cli', 'api']).default('cli'),
+  // Chooses nothing any more; refused rather than ignored, so a config that
+  // asks for the subscription doesn't spend API credits.
+  engine: z.literal('api', { error: 'only "api" is supported: remove the key' }).optional(),
   api: z
     .object({
       models: z
@@ -130,15 +132,13 @@ const engineConfigSchema = z.object({
     .default({ models: DEFAULT_MODELS, effort: DEFAULT_EFFORT, perRunUsd: 3, monthlyUsd: 30, prices: {} }),
 })
 
-export type EngineConfig = z.infer<typeof engineConfigSchema>
-export type ApiConfig = EngineConfig['api']
+export type ApiConfig = z.infer<typeof engineConfigSchema>['api']
 export type ModelPrice = z.infer<typeof priceSchema>
 
-// Under "api" every model in use needs a price, so the run cap never runs blind.
-export function loadEngineConfig(path: string): EngineConfig {
-  const config = parseConfigFile(path, engineConfigSchema)
-  if (config.engine !== 'api') return config
-  const unpriced = STEPS.map((step) => config.api.models[step]).find((model) => !config.api.prices[model])
+// Every model in use needs a price, so the run cap never runs blind.
+export function loadEngineConfig(path: string): ApiConfig {
+  const { api } = parseConfigFile(path, engineConfigSchema)
+  const unpriced = STEPS.map((step) => api.models[step]).find((model) => !api.prices[model])
   if (unpriced) throw new CliError(2, `${path}: api.prices.${unpriced}: no price for a model api.models names`)
-  return config
+  return api
 }

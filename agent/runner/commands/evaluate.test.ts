@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { mkdirSync, rmSync, symlinkSync } from 'node:fs'
+import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_MODEL_PRICES, startFakeAnthropicServer } from '../../test/fakeAnthropicServer.ts'
 import type { FakeAnthropicServer } from '../../test/fakeAnthropicServer.ts'
@@ -10,10 +10,8 @@ import type { FakeJobApp } from '../../test/fakeJobApp.ts'
 import { fakeAd } from '../../test/fakeJobAppAds.ts'
 import { closeProfileFixture, runNode, startProfileFixture, writeConfig } from '../../test/profileFixture.ts'
 import type { ProfileFixture, RunResult } from '../../test/profileFixture.ts'
-import { writeCheckRecord } from '../lib/sandboxCheck.ts'
 
 const command = join(import.meta.dirname, 'evaluate.ts')
-const fakeClaude = join(import.meta.dirname, '..', '..', 'test', 'fakeClaude.ts')
 let fixture: ProfileFixture
 let jobApp: FakeJobApp
 let anthropic: FakeAnthropicServer
@@ -24,16 +22,11 @@ beforeEach(async () => {
   fixture = await startProfileFixture()
   jobApp = await startFakeJobApp()
   anthropic = await startFakeAnthropicServer()
-  const bin = join(fixture.dir.root, 'bin')
-  mkdirSync(bin)
-  symlinkSync(fakeClaude, join(bin, 'claude'))
-  env = { ...fixture.env, PATH: `${bin}:${fixture.env.PATH}`, ANTHROPIC_BASE_URL: anthropic.url }
+  env = { ...fixture.env, ANTHROPIC_BASE_URL: anthropic.url }
   config = { ...fixture.config, titleRules: { reject: ['trainee'] }, engine: 'api', api: { prices: DEFAULT_MODEL_PRICES } }
   writeConfig(fixture, config)
   fixture.dir.write('.config/job-agent/prompts/evaluate.md', 'Criteria: synthetic.')
   fixture.dir.write('.config/job-agent/env', `${jobAppEnv()}ANTHROPIC_API_KEY=sk-test\n`)
-  // fakeClaude.ts reports version 9.9.9.
-  writeCheckRecord(join(fixture.dir.root, '.local/state/job-agent'), { cliVersion: '9.9.9', checkedAt: '' })
 })
 
 afterEach(async () => {
@@ -102,14 +95,6 @@ test('an invalid runner key exits 2 naming the field', async () => {
 
   expect(result.status).toBe(2)
   expect(result.stderr).toMatch(new RegExp(`^${path}: evaluation.concurrency: `))
-})
-
-test('an unverified CLI version exits 2 with the command to run', async () => {
-  writeConfig(fixture, { ...config, engine: 'cli' })
-  writeCheckRecord(join(fixture.dir.root, '.local/state/job-agent'), { cliVersion: '1.0.0', checkedAt: '' })
-
-  expectOneLineError(await run(), 2, 'sandbox not verified for claude 9.9.9: run npm run agent:sandbox-check')
-  expect(jobApp.logins).toBe(0)
 })
 
 test('a config that still says "cli" exits 2 before logging in to job-app', async () => {
