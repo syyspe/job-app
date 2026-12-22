@@ -79,9 +79,9 @@ steps still run. Any other error is a bug and ends the run with its stack.
 `storyOf` turns the report into sentences once: what the run did, and one per
 problem. `composeSummary` (the email) and `runOutputLines` (stdout, which the
 run panel shows) both use them, so the two always agree. Text from ads and APIs
-passes through `oneLine` in the problem sentences, the `Kept:` lines and
-everywhere in the email, so it can't start a line of its own there. One output
-of `agent:run` skips it: the failure lines on stderr.
+passes through `oneLine` in the problem sentences, the `Kept:` lines, the
+failure lines on stderr (`failureLines`) and everywhere in the email, so it
+can't start a line of its own there.
 
 `sendMail` is a small SMTP client of our own: TLS on port 465, with the alert
 mailbox's login as sender. It sends the body as base64.
