@@ -1,0 +1,143 @@
+# Model steps
+
+<!-- sources: agent/runner/commands/draft.ts agent/runner/commands/evaluate.ts agent/runner/commands/sandboxCheck.ts agent/runner/prompts/ agent/runner/lib/api*.ts agent/runner/lib/draft*.ts agent/runner/lib/engine.ts agent/runner/lib/eval*.ts agent/runner/lib/mapLimit.ts agent/runner/lib/prescreen*.ts agent/runner/lib/prompts.ts agent/runner/lib/sandbox*.ts agent/runner/lib/stepFailure.ts -->
+
+Up: [architecture](../../architecture.md) · Index: [content plan](../../content-plan.md)
+
+## Purpose
+
+The three places the agent asks Claude something: pre-screening an ad, evaluating
+it, and drafting an application. Also the two ways to run a step, a sandboxed
+`claude -p` or the Claude API, and what limits each.
+
+## Where to look
+
+| Task or question | Go to |
+|---|---|
+| Set up prompts, the engine or prices | [README](../../../README.md), "Ad evaluation" and "Ad drafting" |
+| Change what a step is told | `agent/runner/prompts/<step>.framing.md`; the user's own rules are private |
+| Change what a step answers | The zod schema in `prescreen.ts`, `evaluate.ts` or `draftOutput.ts`, and its framing |
+| Which engine runs a step, on which model | `@file agent/runner/lib/engine.ts`, `loadEngineConfig` in `runnerConfig.ts` |
+| What `claude -p` may do | `sandboxArgs`, `sandboxEnv` in `@file agent/runner/lib/sandbox.ts`, [sandbox](modules/sandbox.md) |
+| The API conversation | `@file agent/runner/lib/apiStep.ts` |
+| Spend caps | `@file agent/runner/lib/apiBudget.ts`, `@file agent/runner/lib/apiSpend.ts` |
+| What a draft's files and notes hold | `@file agent/runner/lib/draftApplication.ts` |
+
+## The steps
+
+| | Pre-screen | Evaluation | Drafting |
+|---|---|---|---|
+| Asks | Is it worth opening? | Is it worth applying? | Write the letter and CV |
+| Sees | Title, company, location, deadline | Those, the URL and the ad text | The same, the evaluation and both CV templates |
+| Runs in | `agent:run` | `agent:run`, `agent:evaluate` | `agent:draft` |
+| Engine | Config's `engine` | Config's `engine` | Always `claude -p` |
+| Takes | The oldest unscreened ads, up to `perRunCap` | The oldest `ready` ads, up to `perRunCap` | One named `suitable` ad |
+| On success | Verdict stored; not promising is dismissed at once | To `suitable` or `unsuitable` | Application created, ad `drafted` |
+| On failure | Nothing stored, no attempt counted | An attempt; the third fails the ad | An attempt; the third fails the ad |
+
+**Unsure counts as yes.** The pre-screen stores it as promising. Evaluation
+stores it as `suitable` with `UNSURE_REASON` first, which tells the drafting step
+to turn the other reasons into open questions.
+
+## One evaluation, end to end
+
+1. `runEvaluation` screens new titles, checks Ollama and lists the `ready` ads.
+   `mapLimit` runs up to `concurrency` at a time and asks `canStart` before each.
+2. `evaluateAd` sends the ad as JSON to its `RunStep`: a function from input text
+   to an output or a failure category. This is where the engines meet: the step
+   code can't tell which one it has.
+3. The system prompt is the fixed framing and then the user's private criteria,
+   joined by `buildSystemPrompt`. The framing calls the ad untrusted data.
+4. The model may call `search_profile`, its only tool, and answers with JSON in
+   the step's schema.
+5. The runner checks that JSON with zod again, whatever the engine promised.
+6. The result becomes a transition, or a failed attempt with its category.
+
+| Category | Means |
+|---|---|
+| `timeout` | Over the step's `timeoutMs` |
+| `model_failed` | The CLI or the API reported an error, usage limits included |
+| `bad_output` | No usable JSON; on the API also a refusal, a cut-off answer or too many tool rounds |
+| `invalid_result` | JSON that zod refused |
+| `ask_mismatch` | Drafting only: markers and questions don't match |
+
+An API failure also has a detail, the status and message. It is printed or
+mailed for that run and never sent to the server.
+
+## The two engines
+
+| | `"cli"`, the default | `"api"` |
+|---|---|---|
+| A step is | One `claude -p` process in an empty folder | One Messages conversation, at most 8 tool rounds |
+| Pays with | The `claude` login | `ANTHROPIC_API_KEY` from the agent's `env` file |
+| `search_profile` | The stdio server in `agent/profile/` | Answered in-process |
+| Needs first | A passed sandbox check for the installed CLI | A price for each model in use |
+| Limited by | Per-run caps and timeouts | Those, `perRunUsd` and `monthlyUsd` |
+
+**The sandbox check** runs two real probes, one with a hostile ad, and records
+the CLI version that passed. `agent:evaluate` refuses any other version with exit
+2. `agent:run` and `agent:draft` run the probes themselves after an update. How
+the confinement works is in [sandbox](modules/sandbox.md).
+
+**The budget** adds up each API response's cost for the run and in
+`api-spend.json` for the local month. A cap is checked before a step starts, so
+steps already running can pass it. A 401 or 403 also stops the remaining steps.
+Ads that never started stay queued, with no attempt counted.
+
+## A draft, end to end
+
+1. `agent:draft -- <ad id>` loads its config, both CV templates and the prompt,
+   takes `run.lock` and makes sure the sandbox is verified.
+2. `draftNamedAd` checks Ollama and that the ad is still `suitable`. Either
+   refusal exits 1 and leaves the ad untouched.
+3. `writeDraft` runs the step. `checkDraft` requires the `[[ASK:qN]]` markers in
+   the two texts to be exactly the ids in `questions`.
+4. `buildDraft` makes the application: company and role from the ad, else from
+   the model, else a placeholder and a fixed question. The notes hold the fit
+   summary, the questions and the ad's address.
+5. `draftAd` posts the letter, the CV and the saved ad in one request, and the
+   server does the rest: see [ad-inbox](../ad-inbox/README.md).
+
+## Rules
+
+- **No model output picks a path, a recipient or a status.** The runner maps
+  verdicts to states and builds the file names itself.
+- **Every step's schema goes through `stepSchema`.** The CLI refuses `$schema`
+  and the API refuses `maxItems`, so it drops both. Zod still applies the limit.
+- **Only `sandbox.ts` starts `claude -p` for a step.** Its environment is an
+  allowlist with no job-app, mail or API credentials.
+
+## Gotchas
+
+- **The API engine still needs Ollama**, for `search_profile`.
+- **A pre-screen that always fails is retried every run.** It counts no attempt,
+  so the ad keeps a place under the cap: a hand-over ad until it expires, an
+  automatic one for good.
+- **If dismissing a not-promising ad fails**, the ad keeps its verdict and is
+  neither screened nor fetched again. Expiry later dismisses a hand-over ad; an
+  automatic one stays in `new`.
+- **`applicationType` is asked for and checked, but nothing reads it.**
+- **`agent:evaluate` doesn't take `run.lock`.** Don't run it during a daily run.
+- Parts of [in-app-agent](../../in-app-agent.md) describe drafting on the API
+  engine. The code has no such step: `ModelStep` is `prescreen` or `evaluation`.
+
+## Tests
+
+A test beside each module except `prompts.ts`, `sandboxCanary.ts` and the
+`sandboxCheck.ts` command.
+Steps get a stub `RunStep`; `fakeClaude.ts` and `fakeAnthropic.ts` in
+`agent/test/` stand in for the engines. `draft` and `evaluate` are also run as
+processes. No test uses the real CLI: that is what `agent:sandbox-check` is for.
+
+## Modules
+
+- [sandbox](modules/sandbox.md) — how `claude -p` is confined, and the check that
+  proves it
+
+## Related
+
+- [runner](../runner/README.md) — the daily run, config loaders and state files
+- [ad-sources](../ad-sources/README.md) — where the ads and their text come from
+- [profile-corpus](../profile-corpus/README.md) — what `search_profile` searches
+- [job-search-agent](../../job-search-agent.md), sections 2 and 7, and
+  [in-app-agent](../../in-app-agent.md), sections 3 to 6 — the agreed contracts

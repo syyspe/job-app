@@ -47,7 +47,7 @@ git's pathspec rules. Binary files are never counted, whatever they're named.
 ```inventory
 include: agent/ mcp/ server/ src/ index.html
 exclude: *.test.ts *.test.tsx agent/test/ mcp/test/ server/test/ src/test/ agent/runner/lib/sources/fixtures/
-open: agent/runner/
+open:
 ```
 
 - `include` — where the product's own source lives.
@@ -108,7 +108,7 @@ keep by hand.
 
 | Doc | Status | Covers |
 |---|---|---|
-| [architecture](architecture.md) | In progress | Where to look, parts, how they talk, entry points. The page is written; old text still to be moved sits below it: see "Replacing the old architecture page" |
+| [architecture](architecture.md) | Done | Where to look, parts, how they talk, entry points |
 | [data-model](data-model.md) | Done | Tables, row and domain types, the two hand-kept type copies |
 | [testing](testing.md) | Done | Where each kind of test lives, helpers and fakes, how to run them, port limits |
 
@@ -123,9 +123,9 @@ keep by hand.
 | [ad-inbox](subsystems/ad-inbox/README.md) | Done | Ads and runs started from the UI, client and server |
 | [mcp](subsystems/mcp/README.md) | Done | The MCP server Claude Desktop uses |
 | [profile-corpus](subsystems/profile-corpus/README.md) | Done | The profile index, its search and its commands |
-| [runner](subsystems/runner/README.md) | Planned | The daily run, runner config and state, job-app client, sync, summary mail |
-| [ad-sources](subsystems/ad-sources/README.md) | Planned | Mailbox, connectors, title rules, page fetching |
-| [model-steps](subsystems/model-steps/README.md) | Planned | Pre-screen, evaluation and drafting; the two engines, spend caps, sandbox |
+| [runner](subsystems/runner/README.md) | Done | The daily run, runner config and state, job-app client, sync, summary mail |
+| [ad-sources](subsystems/ad-sources/README.md) | Done | Mailbox, connectors, title rules, page fetching |
+| [model-steps](subsystems/model-steps/README.md) | Done | Pre-screen, evaluation and drafting; the two engines, spend caps, sandbox |
 
 ### Tier 3 — modules (`docs/subsystems/<name>/modules/`)
 
@@ -157,41 +157,14 @@ link to them instead of restating them.
 ### Generation order
 
 1. Tier 1: `architecture`, `data-model`, `testing`. Written.
-2. Tier 2: `api-core`, `web-core`, `accounts`, `applications`, `ad-inbox`,
-   `mcp` and `profile-corpus`, written. Next `ad-sources`, `model-steps`,
-   `runner`: together they are `agent/runner/`.
+2. Tier 2: all ten pages. Written.
 3. Tier 3, in the order of their parents.
 
-### Planned scope
+### Still to change outside `docs/`
 
-The pages each file is planned to go to; every inventory file is in exactly
-one line. When a page is written these become its `sources`: delete its line
-here and narrow `open` to what is left. Tier 3 pages describe files that stay
-in their parent's line.
-
-A page's `sources` may also name a file another page is home to, when it
-makes claims about it. `architecture.md` does this for the entry files, so
-`doc-check` counts those as covered already. They stay in `open` and in the
-lines below until their own page is written.
-
-```planned-scope
-ad-sources: agent/runner/commands/collect.ts agent/runner/lib/sources/ agent/runner/lib/collectRun.ts agent/runner/lib/mailbox.ts agent/runner/lib/politeHttp.ts agent/runner/lib/fetch*.ts agent/runner/lib/screen.ts agent/runner/lib/titleRules.ts
-model-steps: agent/runner/commands/draft.ts agent/runner/commands/evaluate.ts agent/runner/commands/sandboxCheck.ts agent/runner/prompts/ agent/runner/lib/api*.ts agent/runner/lib/draft*.ts agent/runner/lib/engine.ts agent/runner/lib/eval*.ts agent/runner/lib/mapLimit.ts agent/runner/lib/prescreen*.ts agent/runner/lib/prompts.ts agent/runner/lib/sandbox*.ts agent/runner/lib/stepFailure.ts
-runner: agent/runner/daily-run.sh agent/runner/commands/run.ts agent/runner/commands/sync.ts agent/runner/lib/counted.ts agent/runner/lib/dailyRun.ts agent/runner/lib/env.ts agent/runner/lib/handoverExpiry.ts agent/runner/lib/jobApp.ts agent/runner/lib/lock.ts agent/runner/lib/oneLine.ts agent/runner/lib/runnerConfig.ts agent/runner/lib/runOutput.ts agent/runner/lib/smtp.ts agent/runner/lib/state.ts agent/runner/lib/story.ts agent/runner/lib/summary.ts agent/runner/lib/sync.ts
-```
-
-### Replacing the old architecture page
-
-The lower half of `architecture.md`, "Old reference, being moved", is a
-file-by-file reference from before this plan. When a subsystem page is
-written, move the old text it takes over into it, re-read against the code,
-and delete that text in the same commit. Nothing is dropped only because it
-was long. When the last of it is gone, delete the heading too and set the row
-to Done.
-
-Two files outside `docs/` change when the baseline ships: `CLAUDE.md`'s
-Architecture section, which still says there is no content plan, and any
-`README.md` text about `docs/` that no longer holds.
+Two files change when the baseline ships: `CLAUDE.md`'s Architecture section,
+which still says there is no content plan, and any `README.md` text about
+`docs/` that no longer holds.
 
 ## Project-specific checks
 
@@ -232,3 +205,4 @@ the baseline, audits, larger restructurings.
 | 2026-12-22 | `docs-baseline` | Pass 1: inventory and plan; the stream contracts indexed as they are | exit 0; 0/172 covered, 172 in open areas; 5 docs |
 | 2026-12-22 | `docs-baseline` | Pass 2, Tier 1: `data-model` and `testing` written; `architecture` written above its old text, minus the parts the two new pages took over. No rows added or removed | exit 0; 15/172 covered, 157 more in open areas; 7 docs |
 | 2026-12-22 | `docs-baseline` | Pass 2, Tier 2, first part: seven pages written, `api-core`, `web-core`, `accounts`, `applications`, `ad-inbox`, `mcp`, `profile-corpus`; their old text removed from `architecture`. No rows added or removed, no corrections to Tier 1. Left in this tier: `ad-sources`, `model-steps`, `runner`, then its re-scan | exit 0; 112/172 covered, 60 more in open areas; 14 docs |
+| 2026-12-22 | `docs-baseline` | Pass 2, Tier 2, second part: `ad-sources`, `model-steps` and `runner` written; the last old text removed from `architecture`, now Done; `open` emptied and the planned scope deleted. Re-scan of the tier: no rows added or removed, no corrections to Tier 1. Tier 2 is done; next Tier 3's four candidates | exit 0; 172/172 covered, 0 in open areas; 17 docs |
