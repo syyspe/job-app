@@ -1,0 +1,81 @@
+# Bugs found while documenting
+
+The documentation baseline of 2026-12-22 turned up eight bugs. This page
+orders their fixes, tracks them, and records what was decided before the
+streams started. A stream that needs to change a decision here changes this
+file in the same PR.
+
+Index: [content plan](content-plan.md)
+
+## Streams
+
+In the order to fix them. Bug numbers are the ones in the next table.
+
+| Stream | Bugs | Brief | State | Needs |
+|---|---|---|---|---|
+| `061-run-ownership` | 1 | committed | open | — |
+| `062-save-conflicts` | 6 | committed | open | — |
+| `063-json-body-limit` | 2 | committed | open | — |
+| `064-local-times` | 3 | committed | open | — |
+| `065-forms-keep-text` | 7 | committed | open | 062 |
+| `066-api-404-and-port` | 4, 5 | committed | open | 061, 063 |
+| `067-retire-fetch-request` | 8 | committed | open | 063 |
+
+The rules for picking the next stream are the ones in
+[`job-search-agent.md` "Picking the next stream"](job-search-agent.md#picking-the-next-stream),
+applied to this table. **Needs** here means "changes the same files", so that
+two open branches don't collide:
+
+- 062 and 065 both change `ApplicationForm.tsx` and `ApplicationsView.tsx`.
+- 061 and 066 both change `server/index.ts`; 063 and 066 both change
+  `server/app.ts`.
+- 063 and 067 both change the runner's fetch step.
+
+061, 062, 063 and 064 are independent and can run as parallel worktrees.
+
+**Why this order.** 061 and 062 come first because they misreport or lose data.
+063 is third because of what reading the runner showed (see bug 2). 064 is
+small and wrong on every application. 065 loses typed text, but only when a
+request fails. 066 and 067 affect nobody's data.
+
+## Bugs
+
+"Gotcha" is where the docs described the bug before its fix. A stream's docs
+step removes or rewrites that entry, and any other that repeats it.
+
+| # | Bug | Gotcha |
+|---|---|---|
+| 1 | A second server on the same database marks a live agent run as interrupted, even if it then fails to bind its port | [api-core](subsystems/api-core/README.md#gotchas) |
+| 2 | JSON requests over 100 kB are refused with a 413 | [api-core](subsystems/api-core/README.md#gotchas), [applications](subsystems/applications/README.md#gotchas) |
+| 3 | "Created" and "Updated" show UTC as if it were local time | [web-core](subsystems/web-core/README.md#gotchas) |
+| 4 | An unknown `/api` path answers with an HTML 404 when logged in | [api-core](subsystems/api-core/README.md#gotchas) |
+| 5 | A `PORT` that isn't a number crashes with a stack trace | [api-core](subsystems/api-core/README.md#gotchas) |
+| 6 | Saving an open application row can undo newer changes | [applications](subsystems/applications/README.md#gotchas) |
+| 7 | The add forms for applications and users clear even if the request fails | [applications](subsystems/applications/README.md#gotchas), [accounts](subsystems/accounts/README.md#gotchas) |
+| 8 | Nothing calls `POST /ads/:id/fetch-request`, though the runner still reads what it sets | Not a gotcha: only the endpoint table in [ad-inbox](subsystems/ad-inbox/README.md) says so |
+
+Reading the code for this plan added to three of them:
+
+- **Bug 1 has a second case.** A second server on *another* port with the same
+  database closes live runs too, so binding the port first isn't enough.
+- **Bug 2 can stop the daily run's fetching.** The runner doesn't shorten an ad
+  page before sending it. A 413 ends the whole fetch step and counts no attempt
+  on the ad, so the next run meets the same ad and stops again, before every
+  ad queued behind it. It takes an ad text of about 100 kB, which is unlikely.
+  This was read from the code, not reproduced.
+- **Bug 3 also affects a day in the ad inbox.** An untitled ad is labelled with
+  its first-seen day through the same kind of parsing, so an ad first seen late
+  in the evening UTC gets the previous day.
+
+## Decisions
+
+Made with the user on 2026-12-22.
+
+- **061:** cover both cases. Record which server process owns a run, and close
+  only runs whose server is gone.
+- **062:** Save changes only the fields the user edited. If one of those
+  also changed elsewhere, it refuses, says so and keeps the typed text.
+- **066:** bugs 4 and 5 share a stream, as each is a few lines of server setup.
+- **067:** remove the endpoint and what reads its mark. The setting
+  `fetch: "requested"` stays as the Duunitori rollback and then means that
+  hand-over ads aren't fetched.
