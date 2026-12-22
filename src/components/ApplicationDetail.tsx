@@ -1,4 +1,4 @@
-import { ApplicationForm } from './ApplicationForm.tsx'
+import { ApplicationEditForm } from './ApplicationEditForm.tsx'
 import { AttachmentList } from './AttachmentList.tsx'
 import { OpenQuestions } from './OpenQuestions.tsx'
 import { formatTimestamp } from '../lib/dates.ts'
@@ -20,18 +20,6 @@ interface ApplicationDetailProps {
   onRemoveAttachment: (attachmentId: number) => void
   onSetArchived: (archived: boolean) => void
   drafting: DraftEditing
-}
-
-function toInput(application: Application): ApplicationInput {
-  return {
-    company: application.company,
-    role: application.role,
-    dateApplied: application.dateApplied,
-    deadline: application.deadline,
-    status: application.status,
-    link: application.link,
-    notes: application.notes,
-  }
 }
 
 interface DetailActionsProps {
@@ -72,10 +60,9 @@ export function ApplicationDetail({
   drafting,
 }: ApplicationDetailProps) {
   return (
-    <ApplicationForm
-      initial={toInput(application)}
-      submitLabel="Save"
-      onSubmit={onUpdate}
+    <ApplicationEditForm
+      application={application}
+      onSave={onUpdate}
       actions={
         <DetailActions
           archived={application.archived}
@@ -96,6 +83,6 @@ export function ApplicationDetail({
         onRemove={onRemoveAttachment}
         editing={{ onLoadText: drafting.onLoadAttachmentText, onSaveText: drafting.onSaveAttachmentText }}
       />
-    </ApplicationForm>
+    </ApplicationEditForm>
   )
 }

@@ -93,12 +93,9 @@ function useOpenQuestions(run: Run, expandedId: number | null, applications: App
   return loaded?.applicationId === expandedId ? loaded.list : []
 }
 
-function useApplications(onUnauthorized: () => void) {
+function useLoadedApplications(run: Run) {
   const [applications, setApplications] = useState<Application[]>([])
   const [pageSize, setPageSize] = useState<number | null>(null)
-  const [expandedId, setExpandedId] = useState<number | null>(null)
-  const run = useApiAction(onUnauthorized)
-  const questions = useOpenQuestions(run, expandedId, applications)
 
   async function reload() {
     setApplications(await listApplications())
@@ -113,6 +110,15 @@ function useApplications(onUnauthorized: () => void) {
   useEffect(() => {
     void run(load)
   }, [run])
+
+  return { applications, pageSize, reload }
+}
+
+function useApplications(onUnauthorized: () => void) {
+  const [expandedId, setExpandedId] = useState<number | null>(null)
+  const run = useApiAction(onUnauthorized)
+  const { applications, pageSize, reload } = useLoadedApplications(run)
+  const questions = useOpenQuestions(run, expandedId, applications)
 
   async function change(call: () => Promise<unknown>, message: string) {
     await run(async () => {
