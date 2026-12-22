@@ -106,7 +106,13 @@ export function migrateAgentRunsDraft(db: Database.Database): void {
   })()
 }
 
-export function migrateAgentRunsOwner(_db: Database.Database): void {}
+// Runs after migrateAgentRunsDraft, whose rebuilt table has no owner column.
+export function migrateAgentRunsOwner(db: Database.Database): void {
+  const columns = db.pragma('table_info(agent_runs)') as { name: string }[]
+  if (columns.length === 0 || columns.some((column) => column.name === 'owner')) return
+
+  db.exec('ALTER TABLE agent_runs ADD COLUMN owner TEXT')
+}
 
 export function migrate(db: Database.Database): void {
   migrateApplicationDates(db)
