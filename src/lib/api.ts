@@ -5,6 +5,7 @@ import type {
   AdSummary,
   AppConfig,
   Application,
+  ApplicationChanges,
   ApplicationInput,
   Attachment,
   OpenQuestion,
@@ -135,15 +136,15 @@ export async function createApplication(
   return parseJson(response)
 }
 
-export async function updateApplication(
+export async function saveApplicationChanges(
   id: number,
-  input: ApplicationInput,
+  changes: ApplicationChanges,
 ): Promise<Application> {
   const response = await fetch(`/api/applications/${id}`, {
-    method: 'PUT',
+    method: 'PATCH',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
+    body: JSON.stringify(changes),
   })
   return parseJson(response)
 }

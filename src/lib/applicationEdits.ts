@@ -9,6 +9,23 @@ export interface ApplicationEdit {
   newer: Partial<ApplicationInput>
 }
 
+export interface SaveOutcome {
+  /** The application as saved, if the save went through. */
+  saved?: Application
+}
+
+type Field = keyof ApplicationInput
+
+const FIELDS: Field[] = [
+  'company',
+  'role',
+  'dateApplied',
+  'deadline',
+  'status',
+  'link',
+  'notes',
+]
+
 export function toInput(application: Application): ApplicationInput {
   return {
     company: application.company,
@@ -21,14 +38,35 @@ export function toInput(application: Application): ApplicationInput {
   }
 }
 
-export function changesOf(_edit: ApplicationEdit): ApplicationChanges {
-  return {}
+function pick(input: ApplicationInput, fields: Field[]): Partial<ApplicationInput> {
+  return Object.fromEntries(fields.map((field) => [field, input[field]]))
 }
 
+function differingFields(a: ApplicationInput, b: ApplicationInput): Field[] {
+  return FIELDS.filter((field) => a[field] !== b[field])
+}
+
+export function changesOf({ base, input }: ApplicationEdit): ApplicationChanges {
+  return Object.fromEntries(
+    differingFields(base, input).map((field) => [field, { from: base[field], to: input[field] }]),
+  )
+}
+
+/**
+ * Text typed while the save ran stays an edit of what was sent. Basing it on
+ * `saved` would let the next save overwrite a value that arrived with the
+ * answer, unseen.
+ */
 export function afterSave(
   edit: ApplicationEdit,
-  _submitted: ApplicationInput,
-  _saved: Application,
+  submitted: ApplicationInput,
+  saved: Application,
 ): ApplicationEdit {
-  return edit
+  const typedSince = differingFields(edit.input, submitted)
+  const current = toInput(saved)
+  return {
+    base: { ...current, ...pick(submitted, typedSince) },
+    input: { ...current, ...pick(edit.input, typedSince) },
+    newer: {},
+  }
 }

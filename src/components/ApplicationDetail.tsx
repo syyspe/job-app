@@ -2,7 +2,8 @@ import { ApplicationEditForm } from './ApplicationEditForm.tsx'
 import { AttachmentList } from './AttachmentList.tsx'
 import { OpenQuestions } from './OpenQuestions.tsx'
 import { formatTimestamp } from '../lib/dates.ts'
-import type { Application, ApplicationInput, OpenQuestion } from '../types.ts'
+import type { SaveOutcome } from '../lib/applicationEdits.ts'
+import type { Application, ApplicationChanges, OpenQuestion } from '../types.ts'
 
 /** The draft-finishing props: open questions and the .md attachment editor. */
 export interface DraftEditing {
@@ -13,7 +14,7 @@ export interface DraftEditing {
 
 interface ApplicationDetailProps {
   application: Application
-  onUpdate: (input: ApplicationInput) => void
+  onUpdate: (changes: ApplicationChanges) => Promise<SaveOutcome>
   onDelete: () => void
   onUploadAttachment: (file: File) => void
   onSetProfileSync: (attachmentId: number, pending: boolean) => void

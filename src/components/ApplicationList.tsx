@@ -1,8 +1,9 @@
 import { ApplicationDetail } from './ApplicationDetail.tsx'
 import type { DraftEditing } from './ApplicationDetail.tsx'
+import type { SaveOutcome } from '../lib/applicationEdits.ts'
 import { formatDate } from '../lib/dates.ts'
 import { STATUS_LABELS } from '../lib/status.ts'
-import type { Application, ApplicationInput } from '../types.ts'
+import type { Application, ApplicationChanges } from '../types.ts'
 
 function EmptyState({ hiddenArchivedCount }: { hiddenArchivedCount: number }) {
   if (hiddenArchivedCount > 0) {
@@ -56,7 +57,7 @@ interface ApplicationRowProps {
   application: Application
   expanded: boolean
   onToggle: () => void
-  onUpdate: (input: ApplicationInput) => void
+  onUpdate: (changes: ApplicationChanges) => Promise<SaveOutcome>
   onDelete: () => void
   onUploadAttachment: (file: File) => void
   onSetProfileSync: (attachmentId: number, pending: boolean) => void
@@ -109,7 +110,7 @@ interface ApplicationListProps {
   applications: Application[]
   expandedId: number | null
   onToggle: (id: number) => void
-  onUpdate: (id: number, input: ApplicationInput) => void
+  onUpdate: (id: number, changes: ApplicationChanges) => Promise<SaveOutcome>
   onDelete: (id: number) => void
   onUploadAttachment: (applicationId: number, file: File) => void
   onSetProfileSync: (attachmentId: number, pending: boolean) => void
@@ -144,7 +145,7 @@ export function ApplicationList({
           application={application}
           expanded={expandedId === application.id}
           onToggle={() => onToggle(application.id)}
-          onUpdate={(input) => onUpdate(application.id, input)}
+          onUpdate={(changes) => onUpdate(application.id, changes)}
           onDelete={() => onDelete(application.id)}
           onUploadAttachment={(file) =>
             onUploadAttachment(application.id, file)

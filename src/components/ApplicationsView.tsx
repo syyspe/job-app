@@ -12,17 +12,23 @@ import {
   getConfig,
   getOpenQuestions,
   listApplications,
+  saveApplicationChanges,
   saveAttachmentText,
   setArchived,
   setAttachmentProfileSync,
-  updateApplication,
   uploadAttachment,
 } from '../lib/api.ts'
 import { useApiAction } from '../lib/apiAction.ts'
+import type { SaveOutcome } from '../lib/applicationEdits.ts'
 import { paginate } from '../lib/paging.ts'
 import { sortApplications } from '../lib/sorting.ts'
 import type { Sort } from '../lib/sorting.ts'
-import type { Application, ApplicationInput, OpenQuestion } from '../types.ts'
+import type {
+  Application,
+  ApplicationChanges,
+  ApplicationInput,
+  OpenQuestion,
+} from '../types.ts'
 
 type Change = (call: () => Promise<unknown>, message: string) => Promise<void>
 type Run = ReturnType<typeof useApiAction>
@@ -31,8 +37,6 @@ function changeHandlers(change: Change) {
   return {
     handleAdd: (input: ApplicationInput) =>
       change(() => createApplication(input), 'Application added'),
-    handleUpdate: (id: number, input: ApplicationInput) =>
-      change(() => updateApplication(id, input), 'Application saved'),
     handleSetArchived: (id: number, archived: boolean) =>
       change(
         () => setArchived(id, archived),
@@ -47,6 +51,19 @@ function changeHandlers(change: Change) {
       ),
     handleRemoveAttachment: (attachmentId: number) =>
       change(() => deleteAttachment(attachmentId), 'Attachment removed'),
+  }
+}
+
+// Reports back to the edit form. `saved` is set before the reload, so a failed
+// reload doesn't leave the form on its old base.
+function saveHandler(run: Run, reload: () => Promise<void>) {
+  return async (id: number, changes: ApplicationChanges): Promise<SaveOutcome> => {
+    const outcome: SaveOutcome = {}
+    await run(async () => {
+      outcome.saved = await saveApplicationChanges(id, changes)
+      await reload()
+    }, 'Application saved')
+    return outcome
   }
 }
 
@@ -141,6 +158,7 @@ function useApplications(onUnauthorized: () => void) {
     expandedId,
     setExpandedId,
     handleDelete,
+    handleUpdate: saveHandler(run, reload),
     ...changeHandlers(change),
     drafting: { questions, ...attachmentTextHandlers(run, reload) },
   }

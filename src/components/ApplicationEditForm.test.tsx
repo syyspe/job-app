@@ -21,7 +21,7 @@ const application: Application = {
 
 test('keeps the edit form values after save', async () => {
   const user = userEvent.setup()
-  render(<ApplicationEditForm application={application} onSave={vi.fn()} />)
+  render(<ApplicationEditForm application={application} onSave={vi.fn().mockResolvedValue({})} />)
 
   await user.click(screen.getByRole('button', { name: 'Save' }))
 
