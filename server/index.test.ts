@@ -1,9 +1,15 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:net'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { openDatabase } from './db/index.ts'
+import { processIdentity } from './lib/processIdentity.ts'
+import { seedUser } from './lib/seed.ts'
 
 const entry = join(import.meta.dirname, 'index.ts')
 let root: string
@@ -124,4 +130,43 @@ test('an invalid LISTEN_HOSTS exits 2 with its message and no stack', () => {
   expect(result.status).toBe(2)
   expect(result.stderr).toContain('LISTEN_HOSTS must be a comma-separated list of addresses (got "a,,b")')
   expect(result.stderr).not.toContain('    at ')
+}, TEST_TIMEOUT_MS)
+
+// The test process stands in for the first server, which owns the run.
+function insertLiveRun(): void {
+  const db = openDatabase(join(root, 'app.db'))
+  const userId = seedUser(db, 'admin-user', 'admin-password')
+  db.prepare('INSERT INTO agent_runs (kind, started_by, started_at, owner) VALUES (?, ?, ?, ?)')
+    .run('collect', userId, new Date().toISOString(), processIdentity(process.pid))
+  db.close()
+}
+
+function storedRuns(): unknown[] {
+  const db = openDatabase(join(root, 'app.db'))
+  const runs = db.prepare('SELECT finished_at, output FROM agent_runs').all()
+  db.close()
+  return runs
+}
+
+test('a second server leaves a live run open when its port is taken', async () => {
+  insertLiveRun()
+  const holder = createServer().listen(0, '127.0.0.1')
+  await once(holder, 'listening')
+  const { port } = holder.address() as AddressInfo
+
+  const result = run({ ...serverEnv('127.0.0.1'), PORT: String(port) })
+  holder.close()
+
+  expect(result.status).toBe(2)
+  expect(result.stderr).toContain('EADDRINUSE')
+  expect(storedRuns()).toEqual([{ finished_at: null, output: '' }])
+}, TEST_TIMEOUT_MS)
+
+test('a second server on another port leaves a live run open', async () => {
+  insertLiveRun()
+
+  const lines = await listeningLines(serverEnv('127.0.0.1'), 1)
+
+  expect(lines).toHaveLength(1)
+  expect(storedRuns()).toEqual([{ finished_at: null, output: '' }])
 }, TEST_TIMEOUT_MS)
