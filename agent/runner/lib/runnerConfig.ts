@@ -38,7 +38,7 @@ export function loadRunnerConfig(path: string): RunnerConfig {
 }
 
 // Only agent:draft reads the drafting key, so agent:evaluate runs without it.
-// Drafting always runs on claude -p, so the api key doesn't name it.
+// Drafting always runs on claude -p, so config's "api" doesn't name it.
 export function loadDraftConfig(path: string): DraftConfig {
   return parseConfigFile(path, draftConfigSchema).drafting
 }
