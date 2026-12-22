@@ -31,7 +31,8 @@ routes themselves belong to [accounts](../accounts/README.md),
 1. Checks `DB_PATH` and `UPLOADS_DIR`, then parses the optional settings. A
    bad value prints one line to stderr and exits 2.
 2. Opens the database, which creates missing tables and runs the migrations.
-3. Closes the agent runs a previous server process left open.
+3. Closes the open agent runs whose server is gone. A run owned by another
+   live server stays open: see [ad-inbox](../ad-inbox/README.md#gotchas).
 4. Builds the app with `createApp`, passing the database, the logger and the
    function that spawns runner commands.
 5. Listens once per `LISTEN_HOSTS` address, or once on all interfaces. If any
@@ -120,9 +121,6 @@ These were confirmed by running them on 2026-12-22.
 - **JSON bodies stop at 100 kB**, Express's default: a longer one is a 413.
   That bounds the text of an edited attachment and of an ad. Multipart
   uploads have their own limit of 10 MB.
-- **A second server on the same database closes the first one's runs.** Open
-  runs are closed before the port is bound, so even a start that then fails
-  with `EADDRINUSE` marks a live run as interrupted.
 - **`PORT` isn't validated.** A value that isn't a number crashes with a stack
   trace and exit 1, unlike the other settings.
 - **The server can't start on a database from before user accounts.** The

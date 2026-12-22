@@ -91,6 +91,9 @@ No foreign key removes a file. The routes unlink the stored files themselves.
   ended by a signal or could not start.
 - `kind` is the only value the database itself restricts, with a `CHECK`.
   Adding a kind therefore means rebuilding the table.
+- `owner` names the server process that started the run, as
+  `<boot id>:<pid>:<start time>`. Startup closes an open run only if that
+  process is gone or `owner` is null, as in runs from before the column.
 
 ### Times
 
@@ -111,7 +114,8 @@ SQLite row (snake_case, 0/1)  →  mapper in server/models/  →  domain type (c
 
 - `toAdSummary` leaves the ad text out and `toAd` adds it. Lists use the
   first, single ads the second.
-- `toUser` drops `password_hash`, and `toAgentRun` drops `started_by`.
+- `toUser` drops `password_hash`, and `toAgentRun` drops `started_by` and
+  `owner`.
 - `ApplicationRow` has no `user_id` field, though `SELECT *` returns one.
 
 ### The hand-kept copies
