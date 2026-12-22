@@ -1,6 +1,5 @@
-import { useState } from 'react'
-import type { FormEvent } from 'react'
 import { ApplicationFields } from './ApplicationFields.tsx'
+import { useAddForm } from '../lib/useAddForm.ts'
 import type { ApplicationInput } from '../types.ts'
 
 const emptyInput: ApplicationInput = {
@@ -15,17 +14,11 @@ const emptyInput: ApplicationInput = {
 
 interface ApplicationFormProps {
   submitLabel: string
-  onSubmit: (input: ApplicationInput) => void
+  onSubmit: (input: ApplicationInput) => Promise<boolean>
 }
 
 export function ApplicationForm({ submitLabel, onSubmit }: ApplicationFormProps) {
-  const [input, setInput] = useState<ApplicationInput>(emptyInput)
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    onSubmit(input)
-    setInput(emptyInput)
-  }
+  const { input, setInput, handleSubmit } = useAddForm(emptyInput, onSubmit)
 
   return (
     <form onSubmit={handleSubmit}>
