@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3'
 import { matchesInput, toInput } from '../models/application.ts'
 import type { ApplicationRow } from '../models/application.ts'
 import type { AttachmentRow } from '../models/attachment.ts'
+import { HttpError } from './httpError.ts'
 import type { ApplicationChanges, ApplicationInput } from './validation.ts'
 
 /** Callers have already checked the application belongs to the session user. */
@@ -37,10 +38,18 @@ export function updateApplication(
     .get(existing.id) as ApplicationRow
 }
 
+/** Throws a 409 if a changed field no longer has the value it was edited from. */
 export function mergeChanges(row: ApplicationRow, changes: ApplicationChanges): ApplicationInput {
   const merged = toInput(row)
-  for (const [field, change] of Object.entries(changes)) {
-    merged[field as keyof ApplicationInput] = change.to
+  const stale: string[] = []
+  for (const field of Object.keys(merged) as (keyof ApplicationInput)[]) {
+    const change = changes[field]
+    if (!change) continue
+    if (change.from !== merged[field]) stale.push(field)
+    merged[field] = change.to
+  }
+  if (stale.length > 0) {
+    throw new HttpError(409, `not saved, changed elsewhere: ${stale.join(', ')}`)
   }
   return merged
 }
