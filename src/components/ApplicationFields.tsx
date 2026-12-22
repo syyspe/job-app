@@ -1,4 +1,4 @@
-import { formatDate } from '../lib/dates.ts'
+import { formatDateOrText } from '../lib/dates.ts'
 import { STATUS_LABELS } from '../lib/status.ts'
 import { STATUSES } from '../types.ts'
 import type { ApplicationInput, Status } from '../types.ts'
@@ -118,14 +118,17 @@ function OpeningFields({ input, newer, onChange }: FieldsProps) {
         onChange={(value) => onChange(withDateApplied(input, value))}
         required={input.status !== 'draft'}
       />
-      <NewerValue label="Date applied" value={newer.dateApplied && formatDate(newer.dateApplied)} />
+      <NewerValue
+        label="Date applied"
+        value={newer.dateApplied && formatDateOrText(newer.dateApplied)}
+      />
       <TextField
         label="Deadline"
         type="date"
         value={input.deadline}
         onChange={(value) => onChange({ ...input, deadline: value })}
       />
-      <NewerValue label="Deadline" value={newer.deadline && formatDate(newer.deadline)} />
+      <NewerValue label="Deadline" value={newer.deadline && formatDateOrText(newer.deadline)} />
     </>
   )
 }

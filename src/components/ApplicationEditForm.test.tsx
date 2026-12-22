@@ -142,3 +142,25 @@ test('shows a newer status by its label, a date formatted, and an empty value as
   const link = screen.getByRole('group', { name: 'Newer value of Link' })
   expect(within(link).getByText('Empty')).toBeVisible()
 })
+
+test('shows a newer date as it is when it is not a valid date, and keeps the typed values', async () => {
+  const user = userEvent.setup()
+  const latest = { ...application, dateApplied: '15.1.2026', deadline: 'end of March' }
+  const onSave = vi.fn().mockResolvedValue({ latest })
+  render(<ApplicationEditForm application={application} onSave={onSave} />)
+
+  await user.type(screen.getByRole('textbox', { name: 'Notes' }), ', typed here')
+  fireEvent.change(screen.getByLabelText('Date applied'), { target: { value: '2026-01-20' } })
+  fireEvent.change(screen.getByLabelText('Deadline'), { target: { value: '2026-04-01' } })
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  const dateApplied = await screen.findByRole('group', { name: 'Newer value of Date applied' })
+  expect(within(dateApplied).getByText('15.1.2026')).toBeVisible()
+  const deadline = screen.getByRole('group', { name: 'Newer value of Deadline' })
+  expect(within(deadline).getByText('end of March')).toBeVisible()
+  expect(screen.getByLabelText('Date applied')).toHaveValue('2026-01-20')
+  expect(screen.getByLabelText('Deadline')).toHaveValue('2026-04-01')
+  expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue(
+    'Referred by a friend, typed here',
+  )
+})

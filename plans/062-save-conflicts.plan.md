@@ -78,6 +78,8 @@ Client:
   `saveApplicationChanges(id, changes)` (`PATCH`). `checkOk` throws
   `ApiError extends Error`, exported and with the same message, where it threw
   a plain `Error`. It means "the server answered, and refused".
+- `src/lib/dates.ts` — `formatDateOrText`: `formatDate`, or the text itself
+  when it isn't a valid date.
 - `src/components/ApplicationFields.tsx` — new: the field components moved out
   of `ApplicationForm.tsx`, exported as one `ApplicationFields` with props
   `{ input, newer?, onChange }`. Step 5 adds the newer value below a field.
@@ -251,10 +253,10 @@ Applied, and the date is still cleared.
   the form shows both, and the user saves what it shows.
 - Save with no edits sends `{}` and shows "Application saved" as today — the
   form then picks up the current application.
-- The newer value of a date assumes `YYYY-MM-DD`, as the list row's deadline
-  already does — the API doesn't check the format, and `formatDate` throws on
-  anything else, which would take the screen down. Checking dates where they
-  enter the API is a change of its own.
+- A newer date that isn't `YYYY-MM-DD` is shown as it is — the API accepts any
+  text, and `formatDate` throws on it, which would take the screen and the
+  typed text down. Checking dates where they enter the API is a change of its
+  own.
 - `PATCH` carries the old and new notes, so notes over about 50 kB reach the
   100 kB JSON limit, where the `PUT` allowed twice that. The result is the 413
   message with the text kept. Accepted: such notes are unlikely, and
