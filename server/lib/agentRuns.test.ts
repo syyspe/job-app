@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,6 +13,7 @@ import type { AgentRun } from '../types.ts'
 import { createRunnerSpawner } from './agentRunner.ts'
 import { closeInterruptedRuns, currentRun, recentRuns, startRun } from './agentRuns.ts'
 import { createLogger } from './logger.ts'
+import { processIdentity } from './processIdentity.ts'
 import { seedUser } from './seed.ts'
 
 let root: string
@@ -42,12 +44,23 @@ function storedRun(id: number): AgentRun {
   return [currentRun(db), ...recentRuns(db)].find((run) => run?.id === id) as AgentRun
 }
 
+function setOwner(id: number, owner: string | null): void {
+  db.prepare('UPDATE agent_runs SET owner = ? WHERE id = ?').run(owner, id)
+}
+
 test('a started run is current, with no finish and no output yet', () => {
   const run = start('run')
 
   expect(run).toEqual({ id: run.id, kind: 'run', adId: null, startedAt: expect.any(String), finishedAt: null, exitCode: null, output: '' })
   expect(new Date(run.startedAt).toISOString()).toBe(run.startedAt)
   expect(currentRun(db)).toEqual(run)
+})
+
+test('a started run is owned by this server process', () => {
+  const run = start()
+
+  const row = db.prepare('SELECT owner FROM agent_runs WHERE id = ?').get(run.id)
+  expect(row).toEqual({ owner: processIdentity(process.pid) })
 })
 
 test('lines from stdout and stderr are appended as they arrive', async () => {
@@ -117,12 +130,48 @@ test('closing interrupted runs closes only open rows and says the server restart
   const open = start()
   fake.stdout.write('halfway\n')
   await new Promise((resolve) => setImmediate(resolve))
+  setOwner(open.id, null)
 
   expect(closeInterruptedRuns(db)).toBe(1)
 
   expect(currentRun(db)).toBeNull()
   expect(storedRun(open.id)).toMatchObject({ exitCode: null, output: 'halfway\n(server restarted)\n' })
   expect(storedRun(finished.id)).toMatchObject({ exitCode: 0, output: 'done\n' })
+})
+
+test('a run whose server is alive stays open', () => {
+  const live = start()
+
+  expect(closeInterruptedRuns(db)).toBe(0)
+
+  expect(currentRun(db)).toEqual(live)
+})
+
+test('a run whose server has died is closed', async () => {
+  const server = spawn('sleep', ['60'])
+  await once(server, 'spawn')
+  const orphan = start()
+  setOwner(orphan.id, processIdentity(server.pid as number) as string)
+  server.kill()
+  await once(server, 'exit')
+  const live = start()
+
+  expect(closeInterruptedRuns(db)).toBe(1)
+
+  expect(storedRun(orphan.id)).toMatchObject({ finishedAt: expect.any(String), output: '(server restarted)\n' })
+  expect(currentRun(db)).toEqual(live)
+})
+
+test('a run with a reused pid is closed', () => {
+  const [bootId, pid, startTime] = (processIdentity(process.pid) as string).split(':')
+  const orphan = start()
+  setOwner(orphan.id, `${bootId}:${pid}:${Number(startTime) - 1}`)
+  const live = start()
+
+  expect(closeInterruptedRuns(db)).toBe(1)
+
+  expect(storedRun(orphan.id)).toMatchObject({ finishedAt: expect.any(String), output: '(server restarted)\n' })
+  expect(currentRun(db)).toEqual(live)
 })
 
 test('the log says a run started and finished, with ids and exit code but no output', async () => {

@@ -81,7 +81,8 @@ const SCHEMA = `
     started_at  TEXT NOT NULL,
     finished_at TEXT,
     exit_code   INTEGER,
-    output      TEXT NOT NULL DEFAULT ''
+    output      TEXT NOT NULL DEFAULT '',
+    owner       TEXT
   );
 `
 

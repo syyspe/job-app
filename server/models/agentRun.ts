@@ -9,6 +9,7 @@ export interface AgentRunRow {
   finished_at: string | null
   exit_code: number | null
   output: string
+  owner: string | null
 }
 
 export function toAgentRun(row: AgentRunRow): AgentRun {

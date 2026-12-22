@@ -1,6 +1,6 @@
 # Ad inbox
 
-<!-- sources: server/routes/ads.ts server/routes/agentRuns.ts server/lib/ad*.ts server/lib/agent*.ts src/ads.css src/components/Ad[LRs]*.tsx src/components/AgentRunPanel.tsx src/lib/ad*.ts src/lib/agentRuns.ts src/lib/useAgentRuns.ts src/lib/sources.ts -->
+<!-- sources: server/routes/ads.ts server/routes/agentRuns.ts server/lib/ad*.ts server/lib/agent*.ts server/lib/processIdentity.ts src/ads.css src/components/Ad[LRs]*.tsx src/components/AgentRunPanel.tsx src/lib/ad*.ts src/lib/agentRuns.ts src/lib/useAgentRuns.ts src/lib/sources.ts -->
 
 Up: [architecture](../../architecture.md) · Index: [content plan](../../content-plan.md)
 
@@ -21,6 +21,7 @@ fetching and judging ads is the runner's work: see
 | Why an ad is a duplicate | `@file server/lib/adDedup.ts` |
 | What a route accepts | `@file server/lib/adValidation.ts` |
 | Start a runner command from the server | `@file server/lib/agentRunner.ts`, `@file server/lib/agentRuns.ts` |
+| Whether a run's server is still alive | `isAlive` in `@file server/lib/processIdentity.ts` |
 | Which ads the page lists, under which heading | `adGroup` in `@file src/lib/adStates.ts` |
 | Which buttons a row has | `AdButtons` in `@file src/components/AdRow.tsx`, `draftStatusOf` in `AdsView.tsx` |
 
@@ -113,7 +114,14 @@ marks the row and scrolls to it.
   its output, and one user's run blocks the others'. The runner logs in as its
   own configured user, whoever pressed the button.
 - **A run that shows as interrupted may still be going.** On startup the server
-  closes every open run, but nothing stops the process it had started.
+  closes the open runs whose server is gone, but nothing stops the process that
+  server had started.
+- **A run belongs to the server that started it.** `owner` holds that process's
+  boot id, pid and start time, so a reused pid doesn't pass for it. A second
+  server on the same database leaves the run open while its owner lives. If the
+  owner then dies, the run blocks new ones until some server next starts.
+- **Without `/proc`, as on macOS, runs have no owner**, and every start closes
+  all open ones.
 - **Exit code null means interrupted**: killed, never started, or cut off by a
   server restart.
 - **Every change of state clears `reported_at`**, so the ad can appear in a

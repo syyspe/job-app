@@ -43,10 +43,12 @@ one can't run on startup because it needs a user to give the rows to.
 | `migrateAttachmentEditedFrom` | `attachments.edited_from` | Null: an original |
 | `migrateAdFetch` | `ads`: `prescreen`, `fetch_requested_at` | Null |
 | `migrateAgentRunsDraft` | Rebuilds `agent_runs`: `ad_id`, and `draft` as a kind | Null `ad_id` |
+| `migrateAgentRunsOwner` | `agent_runs.owner` | Null: closed at the next start if still open |
 | `migrateApplicationsToUser`, seed only | Rebuilds `applications` with `user_id` | The seeded user |
 
-Two orderings matter: the role comes before agent access, which reads it, and
-the date columns come before the seed's rebuild, which copies them.
+Three orderings matter: the role comes before agent access, which reads it; the
+run owner comes after the `agent_runs` rebuild, whose new table has no `owner`;
+and the date columns come before the seed's rebuild, which copies them.
 
 ## Rules
 
@@ -54,7 +56,7 @@ the date columns come before the seed's rebuild, which copies them.
   runs them all.
 - **Several statements go in one transaction**, so the column that marks a
   migration as done never exists without its backfill.
-- **Return early if the table itself is missing**, as the two for `ads` and
+- **Return early if the table itself is missing**, as those for `ads` and
   `agent_runs` do. `SCHEMA` has created it by then in normal use, but tests call
   `migrate` on its own.
 - **An added `NOT NULL` column needs a constant default**; a nullable one needs

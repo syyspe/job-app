@@ -296,10 +296,12 @@ which has no model cost. Mail collection is otherwise unchanged.
 | `finished_at` | TEXT | NULL while running |
 | `exit_code` | INTEGER | NULL while running; the child's code, or NULL with `finished_at` set if it was killed |
 | `output` | TEXT NOT NULL DEFAULT '' | stdout and stderr lines, appended as they arrive, capped at 64 KiB (the tail kept) |
+| `owner` | TEXT | the server process that started the run, as `<boot id>:<pid>:<start time>`; NULL in older rows |
 
-At server start, any row with `finished_at` NULL is closed with
-`finished_at` = now and `output` ending in `(server restarted)`, because
-its child died with the old process.
+At server start, a row with `finished_at` NULL is closed with
+`finished_at` = now and `output` ending in `(server restarted)` if its
+`owner` is NULL or no longer running. A row whose owner is alive stays open,
+because another server on the same database is still following that run.
 
 **Endpoints**, mounted behind `requireAgentAccess` at `/api/agent`:
 
