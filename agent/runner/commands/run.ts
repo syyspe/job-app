@@ -26,7 +26,7 @@ import { PRESCREEN_FRAMING, PRESCREEN_PROMPT, PRESCREEN_SCHEMA, prescreenAd } fr
 import { buildSystemPrompt } from '../lib/prompts.ts'
 import { loadDailyRunConfig, loadRunnerConfig, loadSourcesConfig } from '../lib/runnerConfig.ts'
 import { ensureSandboxVerified } from '../lib/sandboxCheck.ts'
-import { runOutputLines } from '../lib/runOutput.ts'
+import { failureLines, runOutputLines } from '../lib/runOutput.ts'
 import { runProbes } from '../lib/sandboxProbes.ts'
 import { sendMail } from '../lib/smtp.ts'
 import { CONNECTORS } from '../lib/sources/index.ts'
@@ -127,7 +127,7 @@ function dailyOptions(setup: Setup, store: IndexStore | null): DailyRunOptions {
 
 function printReport(report: DailyReport, appUrl: string): void {
   for (const line of runOutputLines(report, appUrl)) console.log(line)
-  for (const { step, message } of report.failures) console.error(`${step} failed: ${message}`)
+  for (const line of failureLines(report)) console.error(line)
 }
 
 // The index is opened only when there is a syncFolder to sync into it.

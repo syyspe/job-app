@@ -1,8 +1,9 @@
 import type { DailyReport } from './dailyRun.ts'
+import { oneLine } from './oneLine.ts'
 import { adName, storyLines, storyOf } from './story.ts'
 
 function keptLines({ evaluation }: DailyReport): string[] {
-  return (evaluation?.kept ?? []).map(({ ad }) => `Kept: ${adName(ad)}`)
+  return (evaluation?.kept ?? []).map(({ ad }) => `Kept: ${oneLine(adName(ad))}`)
 }
 
 function summaryLine(report: DailyReport): string {
@@ -21,4 +22,10 @@ function spendLines({ apiSpend }: DailyReport): string[] {
 // titles, whether the summary went out, and the spend.
 export function runOutputLines(report: DailyReport, appUrl: string): string[] {
   return [...storyLines(storyOf(report, appUrl)), ...keptLines(report), summaryLine(report), ...spendLines(report)]
+}
+
+// What agent:run prints to stderr. In the run panel's merged output these can
+// follow the api line.
+export function failureLines({ failures }: DailyReport): string[] {
+  return failures.map(({ step, message }) => oneLine(`${step} failed: ${message}`))
 }
