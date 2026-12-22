@@ -63,12 +63,34 @@ describe('ingest', () => {
   })
 
   test('a body over the parser limit is 413 in the standard shape', async () => {
-    const res = await post('/ads', adFields({ title: 'x'.repeat(200_000) }))
+    const res = await post('/ads', adFields({ title: 'x'.repeat(1_048_576) }))
 
     expect(res.status).toBe(413)
     const body = (await res.json()) as { error: string; requestId: string }
     expect(body.error).toBeTruthy()
     expect(body.requestId).toBe(res.headers.get('x-request-id'))
+  })
+})
+
+describe('long texts', () => {
+  test('a 500 kB ad text is stored', async () => {
+    const ad = await ingest()
+    const text = 'x'.repeat(500_000)
+
+    const res = await transition(ad.id, { to: 'ready', body: text })
+
+    expect(res.status).toBe(200)
+    expect((await readAd(ad.id)).body).toBe(text)
+  })
+
+  test('a body of exactly the limit is accepted, and one byte more is a 413', async () => {
+    const atLimit = await ingest()
+    const overLimit = await ingest()
+    const emptyBytes = JSON.stringify({ to: 'ready', body: '' }).length
+    const text = 'x'.repeat(1_048_576 - emptyBytes)
+
+    expect((await transition(atLimit.id, { to: 'ready', body: text })).status).toBe(200)
+    expect((await transition(overLimit.id, { to: 'ready', body: `${text}x` })).status).toBe(413)
   })
 })
 

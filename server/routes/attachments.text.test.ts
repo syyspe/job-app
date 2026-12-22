@@ -173,11 +173,24 @@ test('an unknown attachment, or another user\'s, is a 404', async () => {
   expect(storedText(original)).toBe('v1')
 })
 
+test('a 500 kB text saves', async () => {
+  const original = await upload((await createApplication()).id, 'CV.md', 'v1')
+  const text = 'x'.repeat(500_000)
+
+  const res = await saveText(original.id, { text })
+
+  expect(res.status).toBe(200)
+  expect(storedText((await res.json()) as Attachment)).toBe(text)
+})
+
 test('a body over the JSON limit is a 413', async () => {
   const original = await upload((await createApplication()).id, 'CV.md', 'v1')
 
-  const res = await saveText(original.id, { text: 'x'.repeat(200 * 1024) })
+  const res = await saveText(original.id, { text: 'x'.repeat(1_048_576) })
 
   expect(res.status).toBe(413)
-  expect(await res.json()).toMatchObject({ requestId: expect.any(String) })
+  expect(await res.json()).toMatchObject({
+    error: 'request entity too large',
+    requestId: expect.any(String),
+  })
 })

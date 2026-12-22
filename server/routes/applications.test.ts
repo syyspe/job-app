@@ -242,8 +242,12 @@ test('a JSON body over the parser limit answers 413', async () => {
       dateApplied: '2026-01-01',
       status: 'applied',
       link: '',
-      notes: 'x'.repeat(150_000),
+      notes: 'x'.repeat(1_048_576),
     }),
   })
   expect(res.status).toBe(413)
+  expect(await res.json()).toMatchObject({
+    error: 'request entity too large',
+    requestId: expect.any(String),
+  })
 })
