@@ -2,13 +2,13 @@ import { Router } from 'express'
 import type { Request, Response } from 'express'
 import type Database from 'better-sqlite3'
 import { join } from 'node:path'
-import { toApplication, matchesInput } from '../models/application.ts'
+import { toApplication } from '../models/application.ts'
 import type { ApplicationRow } from '../models/application.ts'
 import type { AttachmentRow } from '../models/attachment.ts'
-import { validateInput } from '../lib/validation.ts'
+import { validateChanges, validateInput } from '../lib/validation.ts'
 import { HttpError } from '../lib/httpError.ts'
 import { unlinkIfExists } from '../lib/files.ts'
-import { insertApplication, touchApplication } from '../lib/applications.ts'
+import { insertApplication, mergeChanges, updateApplication } from '../lib/applications.ts'
 
 type AttachmentsForApplication = Database.Statement<[number, number], AttachmentRow>
 
@@ -51,32 +51,24 @@ function updateHandler(db: Database.Database, attachments: AttachmentsForApplica
     const existing = findOwnedApplication(db, id, req.userId)
     if (!existing) throw new HttpError(404, 'not found')
 
-    db.prepare(
-      `UPDATE applications
-       SET company = ?, role = ?, date_applied = ?, deadline = ?, status = ?, link = ?, notes = ?
-       WHERE id = ? AND user_id = ?`,
-    ).run(
-      input.company,
-      input.role,
-      input.dateApplied,
-      input.deadline,
-      input.status,
-      input.link,
-      input.notes,
-      id,
-      req.userId,
-    )
-
-    if (!matchesInput(existing, input)) touchApplication(db, id)
-
-    const row = db.prepare('SELECT * FROM applications WHERE id = ?').get(id) as ApplicationRow
+    const row = updateApplication(db, existing, input)
     res.json(toApplication(row, attachments.all(id, req.userId)))
   }
 }
 
-function changesHandler() {
-  return (_req: Request, res: Response) => {
-    res.status(204).end()
+function changesHandler(db: Database.Database, attachments: AttachmentsForApplication) {
+  return (req: Request, res: Response) => {
+    const id = Number(req.params.id)
+    const changes = validateChanges(req.body)
+
+    const save = db.transaction(() => {
+      const existing = findOwnedApplication(db, id, req.userId)
+      if (!existing) throw new HttpError(404, 'not found')
+      return updateApplication(db, existing, validateInput(mergeChanges(existing, changes)))
+    })
+    // Immediate, so that another process can't write between the read and the write.
+    const row = save.immediate()
+    res.json(toApplication(row, attachments.all(id, req.userId)))
   }
 }
 
@@ -138,7 +130,7 @@ export function createApplicationsRouter(
   router.get('/applications', listHandler(db, attachments))
   router.post('/applications', createHandler(db))
   router.put('/applications/:id', updateHandler(db, attachments))
-  router.patch('/applications/:id', changesHandler())
+  router.patch('/applications/:id', changesHandler(db, attachments))
   router.put('/applications/:id/archived', archiveHandler(db, attachments))
   router.delete('/applications/:id', deleteHandler(db, uploadsDir, attachments))
 

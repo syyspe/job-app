@@ -1,11 +1,48 @@
 import type Database from 'better-sqlite3'
+import { matchesInput, toInput } from '../models/application.ts'
 import type { ApplicationRow } from '../models/application.ts'
 import type { AttachmentRow } from '../models/attachment.ts'
-import type { ApplicationInput } from './validation.ts'
+import type { ApplicationChanges, ApplicationInput } from './validation.ts'
 
 /** Callers have already checked the application belongs to the session user. */
 export function touchApplication(db: Database.Database, id: number): void {
   db.prepare("UPDATE applications SET updated_at = datetime('now') WHERE id = ?").run(id)
+}
+
+/** Callers have already checked the application belongs to the session user. */
+export function updateApplication(
+  db: Database.Database,
+  existing: ApplicationRow,
+  input: ApplicationInput,
+): ApplicationRow {
+  db.prepare(
+    `UPDATE applications
+     SET company = ?, role = ?, date_applied = ?, deadline = ?, status = ?, link = ?, notes = ?
+     WHERE id = ?`,
+  ).run(
+    input.company,
+    input.role,
+    input.dateApplied,
+    input.deadline,
+    input.status,
+    input.link,
+    input.notes,
+    existing.id,
+  )
+
+  if (!matchesInput(existing, input)) touchApplication(db, existing.id)
+
+  return db
+    .prepare('SELECT * FROM applications WHERE id = ?')
+    .get(existing.id) as ApplicationRow
+}
+
+export function mergeChanges(row: ApplicationRow, changes: ApplicationChanges): ApplicationInput {
+  const merged = toInput(row)
+  for (const [field, change] of Object.entries(changes)) {
+    merged[field as keyof ApplicationInput] = change.to
+  }
+  return merged
 }
 
 export function insertApplication(

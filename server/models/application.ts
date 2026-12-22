@@ -37,6 +37,18 @@ export function toApplication(
   }
 }
 
+export function toInput(row: ApplicationRow): ApplicationInput {
+  return {
+    company: row.company,
+    role: row.role,
+    dateApplied: row.date_applied,
+    deadline: row.deadline,
+    status: row.status,
+    link: row.link,
+    notes: row.notes,
+  }
+}
+
 export function matchesInput(row: ApplicationRow, input: ApplicationInput): boolean {
   return (
     row.company === input.company &&
