@@ -53,3 +53,23 @@ test('keeps the typed values when the add fails', async () => {
   expect(screen.getByLabelText('Password')).toHaveValue('new-password')
   expect(screen.getByRole('combobox', { name: 'Role' })).toHaveValue('admin')
 })
+
+test.each([true, false])(
+  'the submit button is disabled until the add succeeds or fails (added: %s)',
+  async (added) => {
+    const user = userEvent.setup()
+    let resolve!: (added: boolean) => void
+    const promise = new Promise<boolean>((settle) => {
+      resolve = settle
+    })
+    render(<UserForm onSubmit={() => promise} />)
+
+    await user.type(screen.getByRole('textbox', { name: 'Username' }), 'new-user')
+    await user.type(screen.getByLabelText('Password'), 'new-password')
+    await user.click(screen.getByRole('button', { name: 'Add user' }))
+    expect(screen.getByRole('button', { name: 'Add user' })).toBeDisabled()
+
+    resolve(added)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add user' })).toBeEnabled())
+  },
+)

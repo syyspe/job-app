@@ -127,3 +127,23 @@ test('the deadline is never required, regardless of status', async () => {
 
   expect(screen.getByLabelText('Deadline')).not.toBeRequired()
 })
+
+test.each([true, false])(
+  'the submit button is disabled until the add succeeds or fails (added: %s)',
+  async (added) => {
+    const user = userEvent.setup()
+    let resolve!: (added: boolean) => void
+    const promise = new Promise<boolean>((settle) => {
+      resolve = settle
+    })
+    render(<ApplicationForm submitLabel="Add application" onSubmit={() => promise} />)
+
+    await user.type(screen.getByRole('textbox', { name: 'Company' }), 'Acme')
+    await user.type(screen.getByRole('textbox', { name: 'Role' }), 'Engineer')
+    await user.click(screen.getByRole('button', { name: 'Add application' }))
+    expect(screen.getByRole('button', { name: 'Add application' })).toBeDisabled()
+
+    resolve(added)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add application' })).toBeEnabled())
+  },
+)

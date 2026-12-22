@@ -24,18 +24,26 @@ async function storedApplications(page: Page) {
   return applications.filter((application) => application.company === company)
 }
 
-async function addApplication(page: Page) {
+async function fillApplicationForm(page: Page) {
   await page.getByRole('button', { name: 'Add an application' }).click()
   await page.getByRole('textbox', { name: 'Company', exact: true }).fill(company)
   await page.getByRole('textbox', { name: 'Role', exact: true }).fill('Engineer')
+}
+
+async function addApplication(page: Page) {
+  await fillApplicationForm(page)
   await page.getByRole('button', { name: 'Add application' }).click()
 }
 
-async function addUser(page: Page, username: string) {
+async function fillUserForm(page: Page, username: string) {
   await page.getByRole('button', { name: 'Admin' }).click()
   await page.getByRole('textbox', { name: 'Username' }).fill(username)
   await page.getByLabel('Password', { exact: true }).fill('typed-password')
   await page.getByRole('combobox', { name: 'Role', exact: true }).selectOption('admin')
+}
+
+async function addUser(page: Page, username: string) {
+  await fillUserForm(page, username)
   await page.getByRole('button', { name: 'Add user' }).click()
 }
 
@@ -58,6 +66,20 @@ async function failReloadAfterAdd(page: Page, url: string, error: string) {
     else if (added) return route.fulfill({ status: 500, json: { error } })
     return route.continue()
   })
+}
+
+/** Counts the adds sent to `url`, and holds each until `release` is called. */
+async function holdAdds(page: Page, url: string) {
+  const { promise: released, resolve: release } = Promise.withResolvers<void>()
+  let sent = 0
+  await page.route(url, async (route) => {
+    if (route.request().method() === 'POST') {
+      sent += 1
+      await released
+    }
+    await route.continue()
+  })
+  return { sent: () => sent, release }
 }
 
 async function attachShot(page: Page, testInfo: TestInfo, name: string) {
@@ -146,4 +168,33 @@ test('both add forms clear when only the list reload fails', async ({ page }, te
   await attachShot(page, testInfo, 'user-reload-failed')
   const users: { username: string }[] = await (await page.request.get('/api/users')).json()
   expect(users.filter((user) => user.username === username)).toHaveLength(1)
+})
+
+test('both add forms add once while the request runs', async ({ page }, testInfo) => {
+  const applicationAdds = await holdAdds(page, '**/api/applications')
+  const addApplicationButton = page.getByRole('button', { name: 'Add application', exact: true })
+  await fillApplicationForm(page)
+  await addApplicationButton.dblclick()
+  await expect.poll(applicationAdds.sent).toBeGreaterThan(0)
+  await attachShot(page, testInfo, 'adding-application')
+  await expect(addApplicationButton).toBeDisabled()
+  await page.getByRole('textbox', { name: 'Company', exact: true }).press('Enter')
+  applicationAdds.release()
+  await expect(page.getByText('Application added', { exact: true })).toBeVisible()
+  await expect(addApplicationButton).toBeEnabled()
+  expect(applicationAdds.sent()).toBe(1)
+
+  await page.reload()
+  const userAdds = await holdAdds(page, '**/api/users')
+  const addUserButton = page.getByRole('button', { name: 'Add user', exact: true })
+  await fillUserForm(page, `added-${randomUUID()}`)
+  await addUserButton.dblclick()
+  await expect.poll(userAdds.sent).toBeGreaterThan(0)
+  await attachShot(page, testInfo, 'adding-user')
+  await expect(addUserButton).toBeDisabled()
+  await page.getByRole('textbox', { name: 'Username' }).press('Enter')
+  userAdds.release()
+  await expect(page.getByText('User added', { exact: true })).toBeVisible()
+  await expect(addUserButton).toBeEnabled()
+  expect(userAdds.sent()).toBe(1)
 })
