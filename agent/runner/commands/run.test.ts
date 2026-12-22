@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
+import { DEFAULT_MODEL_PRICES } from '../../test/fakeAnthropicServer.ts'
 import { startFakeJobApp } from '../../test/fakeJobApp.ts'
 import type { FakeJobApp } from '../../test/fakeJobApp.ts'
 import { UNREACHABLE_URL } from '../../test/fakeOllama.ts'
@@ -18,7 +19,7 @@ let jobApp: FakeJobApp
 let stateDir: string
 
 // 127.0.0.1 has nothing on the IMAP and SMTP ports, so both refuse at once.
-const mail = 'MAIL_IMAP_HOST=127.0.0.1\nMAIL_SMTP_HOST=127.0.0.1\nMAIL_USERNAME=agent@mail.example\nMAIL_PASSWORD=app\n'
+const agentEnv = 'ANTHROPIC_API_KEY=sk-test\nMAIL_IMAP_HOST=127.0.0.1\nMAIL_SMTP_HOST=127.0.0.1\nMAIL_USERNAME=agent@mail.example\nMAIL_PASSWORD=app\n'
 
 function config(): Record<string, unknown> {
   return {
@@ -27,6 +28,8 @@ function config(): Record<string, unknown> {
     corpus: [{ path: join(dir.root, 'corpus'), label: 'facts' }],
     sources: { duunitori: { enabled: true, termsCheckedOn: '2026-11-23' } },
     summary: { recipient: 'me@mail.example' },
+    engine: 'api',
+    api: { prices: DEFAULT_MODEL_PRICES },
   }
 }
 
@@ -38,7 +41,7 @@ beforeEach(async () => {
   dir.write('.config/job-agent/prompts/evaluate.md', 'Evaluate.')
   dir.write('.config/job-agent/config.json', JSON.stringify(config()))
   const env = `JOBAPP_API_URL=${jobApp.url}\nJOBAPP_USERNAME=${jobApp.username}\nJOBAPP_PASSWORD=${jobApp.password}\n`
-  dir.write('.config/job-agent/env', env + mail)
+  dir.write('.config/job-agent/env', env + agentEnv)
 })
 
 afterEach(async () => {
@@ -84,7 +87,7 @@ test('a missing pre-screen prompt exits 2 naming it', async () => {
 
 test('an env file without MAIL_SMTP_HOST exits 2', async () => {
   const env = `JOBAPP_API_URL=${jobApp.url}\nJOBAPP_USERNAME=u\nJOBAPP_PASSWORD=p\n`
-  const path = dir.write('.config/job-agent/env', env + mail.replace(/MAIL_SMTP_HOST=.*\n/, ''))
+  const path = dir.write('.config/job-agent/env', env + agentEnv.replace(/MAIL_SMTP_HOST=.*\n/, ''))
 
   expectOneLineError(await run(), 2, `${path}: MAIL_SMTP_HOST is not set`)
 })
