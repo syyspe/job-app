@@ -60,8 +60,9 @@ Reading the code for this plan added to three of them:
   database closes live runs too, so binding the port first isn't enough.
 - **Bug 2 can stop the daily run's fetching.** The runner doesn't shorten an ad
   page before sending it. A 413 ends the whole fetch step and counts no attempt
-  on the ad, so the next run meets the same ad and stops again, before every
-  ad queued behind it. It takes an ad text of about 100 kB, which is unlikely.
+  on the ad. Every later run then stops at the same ad, and the ones queued
+  behind it are never fetched. It takes an ad text of about 100 kB, which is
+  unlikely.
   This was read from the code, not reproduced.
 - **Bug 3 also affects a day in the ad inbox.** An untitled ad is labelled with
   its first-seen day through the same kind of parsing, so an ad first seen late
