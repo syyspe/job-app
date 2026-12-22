@@ -159,3 +159,43 @@ test('uploading and editing an attachment never refuses a save', async ({ page }
   await expect(detail.getByRole('link', { name: 'letter (edited).md' })).toBeVisible()
   expect(await storedApplication(page)).toMatchObject({ notes: 'Typed before the upload' })
 })
+
+test('the newer value shows below the field and the next save goes through', async ({
+  page,
+}, testInfo) => {
+  const newer = detail.getByRole('group', { name: 'Newer value of Notes' })
+  await changeElsewhere(page, { notes: 'Answered in Claude Desktop' })
+  await field('Notes').fill('Typed here')
+
+  await save(page, () => expect(newer).toBeVisible({ timeout: 2000 }))
+  await attachShot(page, testInfo, 'newer-value')
+  await expect(newer).toContainText('Answered in Claude Desktop')
+  await expect(field('Notes')).toHaveValue('Typed here')
+
+  await save(page, () => expect(newer).toHaveCount(0, { timeout: 2000 }))
+  await attachShot(page, testInfo, 'saved-again')
+  await expect(page.getByText('Application saved', { exact: true })).toBeVisible()
+  await expect(newer).toHaveCount(0)
+  await expect(field('Notes')).toHaveValue('Typed here')
+  expect(await storedApplication(page)).toMatchObject({ notes: 'Typed here' })
+})
+
+test('the rules across fields hold for the merged result', async ({ page }, testInfo) => {
+  const status = detail.getByRole('combobox', { name: 'Status' })
+  const dateApplied = detail.getByLabel('Date applied')
+  await changeElsewhere(page, { status: 'applied' })
+  await dateApplied.fill('')
+
+  await save(page, () => expect(status).toHaveValue('applied', { timeout: 2000 }))
+  await attachShot(page, testInfo, 'merged-rule')
+
+  await expect(page.getByRole('alert')).toContainText(
+    'dateApplied is required unless status is draft',
+  )
+  await expect(status).toHaveValue('applied')
+  await expect(dateApplied).toHaveValue('')
+  expect(await storedApplication(page)).toMatchObject({
+    dateApplied: FIELDS.dateApplied,
+    status: 'applied',
+  })
+})

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { afterSave, changesOf } from './applicationEdits'
+import { afterRefusal, afterSave, changesOf } from './applicationEdits'
 import type { Application, ApplicationInput } from '../types'
 
 const base: ApplicationInput = {
@@ -68,4 +68,41 @@ test('afterSave leaves a value that arrived with the answer to be refused, not o
 
   expect(edit.input.notes).toBe('Typed while saving')
   expect(changesOf(edit)).toEqual({ notes: { from: 'Old notes', to: 'Typed while saving' } })
+})
+
+test('afterRefusal keeps the edited fields and takes the others from the latest application', () => {
+  const input = { ...base, notes: 'Typed here' }
+  const latest = { ...base, role: 'Architect', notes: 'Changed elsewhere' }
+
+  const edit = afterRefusal({ base, input, newer: {} }, savedAs(latest))
+
+  expect(edit).toEqual({
+    base: latest,
+    input: { ...latest, notes: 'Typed here' },
+    newer: { notes: 'Changed elsewhere' },
+  })
+  expect(changesOf(edit)).toEqual({ notes: { from: 'Changed elsewhere', to: 'Typed here' } })
+})
+
+test('afterRefusal gives no newer value for an edited field that is unchanged elsewhere', () => {
+  const input = { ...base, role: 'Staff Engineer', notes: 'Typed here' }
+  const latest = { ...base, notes: 'Changed elsewhere' }
+
+  const edit = afterRefusal({ base, input, newer: {} }, savedAs(latest))
+
+  expect(edit.newer).toEqual({ notes: 'Changed elsewhere' })
+  expect(edit.input.role).toBe('Staff Engineer')
+})
+
+test('afterRefusal keeps showing an earlier newer value when another field is refused', () => {
+  const shown = { ...base, notes: 'Changed elsewhere' }
+  const input = { ...shown, role: 'Staff Engineer', notes: 'Typed here' }
+  const latest = { ...shown, role: 'Architect' }
+
+  const edit = afterRefusal(
+    { base: shown, input, newer: { notes: 'Changed elsewhere' } },
+    savedAs(latest),
+  )
+
+  expect(edit.newer).toEqual({ role: 'Architect', notes: 'Changed elsewhere' })
 })

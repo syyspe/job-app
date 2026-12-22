@@ -70,3 +70,7 @@ export function afterSave(
     newer: {},
   }
 }
+
+export function afterRefusal(edit: ApplicationEdit, _latest: Application): ApplicationEdit {
+  return edit
+}

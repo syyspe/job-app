@@ -396,3 +396,76 @@ test('a failed text load shows the server error and opens no editor', async () =
   expect(await screen.findByText('not found')).toBeVisible()
   expect(screen.queryByRole('textbox', { name: 'Edit Letter.md' })).toBeNull()
 })
+
+/** The first list request gives the sample, and every later one `refetch`. */
+function stubSave(save: () => Response, refetch: () => Response) {
+  let listRequests = 0
+  const fetchMock = stubFetch(sampleApplications)
+  const answer = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation(async (input, init) => {
+    if (init?.method === 'PATCH') return save()
+    if (String(input) !== '/api/applications') return answer(input, init)
+    listRequests += 1
+    return listRequests === 1 ? answer(input, init) : refetch()
+  })
+  return { listRequests: () => listRequests }
+}
+
+function refusal(): Response {
+  return new Response(JSON.stringify({ error: 'not saved, changed elsewhere: notes' }), {
+    status: 409,
+  })
+}
+
+async function saveTypedNotes(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: /Acme/ }))
+  await user.type(screen.getByRole('textbox', { name: 'Notes' }), 'Typed here')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+}
+
+test('a refused save keeps the typed text and shows the newer value', async () => {
+  const user = userEvent.setup()
+  const latest = { ...sampleApplications[0], role: 'Architect', notes: 'Answered elsewhere' }
+  stubSave(refusal, () => new Response(JSON.stringify([latest]), { status: 200 }))
+  renderView()
+
+  await saveTypedNotes(user)
+
+  expect(await screen.findByText('not saved, changed elsewhere: notes')).toBeVisible()
+  const newer = await screen.findByRole('group', { name: 'Newer value of Notes' })
+  expect(within(newer).getByText('Answered elsewhere')).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('Typed here')
+  expect(screen.getByRole('textbox', { name: 'Role' })).toHaveValue('Architect')
+  // The list isn't replaced: that could move the open row off the page.
+  expect(screen.getByRole('button', { name: /Acme/ })).toHaveTextContent('Engineer')
+})
+
+test('a refused save whose refetch fails keeps the typed text', async () => {
+  const user = userEvent.setup()
+  stubSave(refusal, () => new Response(JSON.stringify({ error: 'list failed' }), { status: 500 }))
+  renderView()
+
+  await saveTypedNotes(user)
+
+  expect(await screen.findByText('list failed')).toBeVisible()
+  expect(screen.getByText('not saved, changed elsewhere: notes')).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('Typed here')
+  expect(screen.queryByRole('group', { name: /^Newer value of/ })).not.toBeInTheDocument()
+})
+
+test('a save that gets no answer keeps the typed text and refetches nothing', async () => {
+  const user = userEvent.setup()
+  const { listRequests } = stubSave(
+    () => {
+      throw new TypeError('Failed to fetch')
+    },
+    () => new Response('[]', { status: 200 }),
+  )
+  renderView()
+
+  await saveTypedNotes(user)
+
+  expect(await screen.findByText('Failed to fetch')).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('Typed here')
+  expect(listRequests()).toBe(1)
+})
