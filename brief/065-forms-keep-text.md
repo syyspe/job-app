@@ -18,6 +18,9 @@ text is lost: a long set of notes, or a username that was already taken.
 3. Both forms still clear after a successful add.
 4. If the add succeeds but reloading the list fails, the form clears, so a
    retry can't add the same thing twice.
+5. In both forms the submit button is disabled while the request runs, so a
+   double click or Enter can't add twice. It is enabled again when the request
+   succeeds or fails. Its label doesn't change.
 
 ## Approach
 
@@ -31,12 +34,12 @@ way for the attachment editor.
 
 ## Related streams
 
-- Needs `062-save-conflicts`, which changes the same form's save path.
+- `062-save-conflicts`, which changed the same form's save path, is merged.
+- No stream in flight changes the same files.
 
 ## Open questions
 
-- The form now stays filled while the request runs. Should the button be
-  disabled meanwhile, so a double click can't add twice?
+None.
 
 ---
 
