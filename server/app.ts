@@ -28,6 +28,9 @@ type CreateAppOptions = {
   runner?: RunnerSpawner
 }
 
+// In bytes, of the whole JSON body.
+const JSON_BODY_LIMIT = 1_048_576
+
 // Runs spawn the runner with its credentials and spend, so only users an admin
 // has granted agent access may start or list them — whatever their role.
 function mountAgentRuns(app: ExpressApp, db: Database.Database, runner: RunnerSpawner | undefined): void {
@@ -49,7 +52,7 @@ export function createApp(
 ): ExpressApp {
   const app = express()
   app.use(requestLogging(logger))
-  app.use(express.json())
+  app.use(express.json({ limit: JSON_BODY_LIMIT }))
   app.use('/api', requireParsableBody)
   app.use('/api', createAuthRouter(db, secureCookies))
   app.use('/api', requireSession(db))
