@@ -177,24 +177,25 @@ Each test creates its application with `page.request.post`, which shares the
 page's session, with a unique company name and the deadline 2099-01-01, and
 keeps its id. `test.afterEach` deletes it with `page.request.delete`, so a
 failed test leaves no row behind: with three to a page, leftovers would push
-the next test's row to page 2. After login it sets "Sort by" to Deadline: latest first
-is the default direction, so the row stays on page 1 whatever other specs add.
+the next test's row to page 2. After login it sets "Sort by" to Deadline:
+latest first is the default direction, so the row stays on page 1 whatever
+other specs add.
 "Elsewhere" is a `page.request.put` with all seven fields, which is what
 `update_application` sends.
 
-A helper in the spec does every save and waits for that one save:
+A helper in the spec does every save and waits for that one save, in this order:
 
-1. Dismiss the toasts on screen, by clicking every `Dismiss: …` button in one
-   `evaluateAll`, so that none expires between finding and clicking it. Wait
-   until none is left. An earlier toast can then not pass for this save's.
-2. Start `page.waitForResponse` for a `PUT` or `PATCH` whose path is
-   `/api/applications/` and the id, then click Save and await the response.
-   Both methods, so that it works on the old code too.
-3. Wait for a `Dismiss: …` button: this save's toast, of either kind.
-4. Wait for what the form shows once the save has settled, given by the test
-   as an `expect` with a 2 second timeout whose failure is caught. A refusal's
-   toast comes before the refetch, so the toast alone is too early. On the old
-   code the state never comes, and the shot is taken after the 2 seconds.
+- Dismiss the toasts on screen, by clicking every `Dismiss: …` button in one
+  `evaluateAll`, so that none expires between finding and clicking it. Wait
+  until none is left. An earlier toast can then not pass for this save's.
+- Start `page.waitForResponse` for a `PUT` or `PATCH` whose path is
+  `/api/applications/` and the id, then click Save and await the response.
+  Both methods, so that it works on the old code too.
+- Wait for a `Dismiss: …` button: this save's toast, of either kind.
+- Wait for what the form shows once the save has settled, given by the test
+  as an `expect` with a 2 second timeout whose failure is caught. A refusal's
+  toast comes before the refetch, so the toast alone is too early. On the old
+  code the state never comes, and the shot is taken after the 2 seconds.
 
 | Shot | Settled when |
 |---|---|
