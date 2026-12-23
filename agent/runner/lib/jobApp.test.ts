@@ -115,13 +115,13 @@ test('lists ads by state, reads one with its body and transitions it', async () 
 test('lists every ad and stores a pre-screen', async () => {
   fake.ads.push(
     fakeAd({ id: 1, state: 'awaiting_handover', sourceMode: 'handover' }),
-    fakeAd({ id: 2, state: 'dismissed', fetchRequestedAt: '2026-11-20 09:00:00' }),
+    fakeAd({ id: 2, state: 'dismissed' }),
   )
   const jobApp = client()
 
-  expect((await jobApp.listAllAds()).map((ad) => [ad.id, ad.fetchRequestedAt])).toEqual([
-    [2, '2026-11-20 09:00:00'],
-    [1, null],
+  expect((await jobApp.listAllAds()).map((ad) => [ad.id, ad.state])).toEqual([
+    [2, 'dismissed'],
+    [1, 'awaiting_handover'],
   ])
   const prescreen = { verdict: 'promising' as const, reason: 'Fits.' }
   expect(await jobApp.setPrescreen(1, prescreen)).toMatchObject({ id: 1, prescreen })

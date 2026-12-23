@@ -8,8 +8,8 @@ import { createJobAppClient } from './jobApp.ts'
 
 const waitDays = 7
 
-function ad(firstSeenAt: string, deadline = '', fetchRequestedAt: string | null = null) {
-  return { firstSeenAt, deadline, fetchRequestedAt }
+function ad(firstSeenAt: string, deadline = '') {
+  return { firstSeenAt, deadline }
 }
 
 test('an ad inside its wait is kept, and expires once the wait has passed in UTC', () => {
@@ -33,7 +33,7 @@ test('a deadline that is not an ISO date is ignored', () => {
 })
 
 test('a deadline after the wait does not extend it', () => {
-  const seen = ad('2026-11-10 22:30:00', '2026-11-30', '2026-11-11 08:00:00')
+  const seen = ad('2026-11-10 22:30:00', '2026-11-30')
 
   expect(handoverExpired(seen, { waitDays, now: new Date('2026-11-17T22:29:59Z') })).toBe(false)
   expect(handoverExpired(seen, { waitDays, now: new Date('2026-11-17T22:30:00Z') })).toBe(true)

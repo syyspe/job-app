@@ -28,7 +28,6 @@ const adSummaryShape = {
   lastError: z.string().nullable(),
   applicationId: z.number().nullable(),
   prescreen: z.object({ verdict: z.enum(['promising', 'not_promising']), reason: z.string() }).nullable(),
-  fetchRequestedAt: z.string().nullable(),
   firstSeenAt: z.string(),
   reportedAt: z.string().nullable(),
 }

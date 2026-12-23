@@ -58,7 +58,6 @@ const automatic = (results: FetchResult[] = []) => ({ ...connector('auto', resul
 const fresh = (id: number, fields: Partial<FakeAd> = {}) =>
   fakeAd({ id, source: 'auto', sourceMode: 'automatic', state: 'new', url: `https://auto.example/${id}`, ...fields })
 
-const clicked = { fetchRequestedAt: '2026-11-23 09:00:00' }
 const promising = { prescreen: { verdict: 'promising' as const, reason: 'Fits.' } }
 const notPromising = { prescreen: { verdict: 'not_promising' as const, reason: 'No.' } }
 
@@ -75,7 +74,7 @@ function run({ connectors, sources, http }: RunSetup) {
 }
 
 test('requested mode fetches no ads', async () => {
-  fake.ads.push(waiting(1, { ...clicked, ...promising }), fresh(2, promising))
+  fake.ads.push(waiting(1, promising), fresh(2, promising))
 
   const report = await run({
     connectors: [connector('duuni'), automatic()],
@@ -88,7 +87,7 @@ test('requested mode fetches no ads', async () => {
 })
 
 test('automatic mode fetches the promising ads, oldest first, and no others', async () => {
-  fake.ads.push(waiting(1, promising), waiting(2, { ...clicked, ...notPromising }), waiting(3), waiting(4, promising))
+  fake.ads.push(waiting(1, promising), waiting(2, notPromising), waiting(3), waiting(4, promising))
 
   const report = await run({ connectors: [connector('duuni')], sources: { duuni: config('automatic') } })
 
