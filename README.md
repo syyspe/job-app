@@ -624,10 +624,9 @@ and alert sources must already be set up. Drafting is not needed: no
    for reading it on the phone, and each kept ad a second job-app link too. It must be an http or https URL.
 
    An ad waiting for hand-over is dismissed `handoverWaitDays` days after it
-   was first seen, or after its deadline day if that comes sooner. An ad
-   with a Fetch request waits until its deadline instead. A hand-over ad still
-   in `ready` or `suitable` after its deadline is dismissed, which clears its
-   text.
+   was first seen, or after its deadline day if that comes sooner. A
+   hand-over ad still in `ready` or `suitable` after its deadline is
+   dismissed, which clears its text.
 4. In Windows, open Task Scheduler and create a task:
    - Trigger: daily at 20:00.
    - Settings: tick "Run task as soon as possible after a scheduled start is
