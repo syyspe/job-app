@@ -53,14 +53,13 @@ test('steps run in order, nothing is drafted, and the kept ad is in the summary'
   expect(mailbox.closed).toBe(true)
 })
 
-test('a waiting hand-over is pre-screened, then fetched on request, then evaluated', async () => {
+test('a waiting hand-over is pre-screened, fetched because it is promising, then evaluated', async () => {
   fake.ads.push(
     fakeAd({
       id: 1,
       source: 'fetching',
       sourceMode: 'handover',
       state: 'awaiting_handover',
-      fetchRequestedAt: '2026-11-20 09:00:00',
       firstSeenAt: '2026-11-20 08:00:00',
     }),
   )
@@ -115,7 +114,7 @@ test('a failed dismissal is a pre-screen failure, and the later steps still run'
 
 test('a pre-screen alone makes the summary worth sending', async () => {
   fake.ads.push(
-    fakeAd({ id: 1, source: 'fetching', sourceMode: 'handover', state: 'awaiting_handover', firstSeenAt: '2026-11-20 08:00:00' }),
+    fakeAd({ id: 1, sourceMode: 'handover', state: 'awaiting_handover', firstSeenAt: '2026-11-20 08:00:00' }),
   )
 
   const report = await runDaily(options())
