@@ -10,7 +10,6 @@ import {
   ingestAd,
   listAds,
   markReported,
-  requestFetch,
   requireAd,
   setPrescreen,
   transitionAd,
@@ -72,13 +71,6 @@ function handoverHandler(db: Database.Database) {
       return handOverAd(db, ad, handover)
     })()
     res.json(toAd(moved))
-  }
-}
-
-function fetchRequestHandler(db: Database.Database) {
-  return (req: Request, res: Response) => {
-    const ad = db.transaction(() => requestFetch(db, requireAd(db, Number(req.params.id), req.userId)))()
-    res.json(toAd(ad))
   }
 }
 
@@ -152,7 +144,6 @@ export function createAdsRouter(db: Database.Database, uploadsDir: string): Rout
   router.get('/ads/:id', getHandler(db))
   router.post('/ads/:id/transition', transitionHandler(db))
   router.post('/ads/:id/handover', handoverHandler(db))
-  router.post('/ads/:id/fetch-request', fetchRequestHandler(db))
   router.post('/ads/:id/prescreen', prescreenHandler(db))
   router.post('/ads/:id/draft', checkAdOwned(db), draftUpload, draftHandler(db, uploadsDir))
 

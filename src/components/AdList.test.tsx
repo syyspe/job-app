@@ -19,7 +19,6 @@ const ad: AdSummary = {
   state: 'failed',
   evaluation: null,
   prescreen: null,
-  fetchRequestedAt: null,
   applicationId: null,
   duplicateOf: null,
   attempts: 3,

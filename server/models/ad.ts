@@ -16,7 +16,6 @@ export interface AdRow {
   body: string | null
   evaluation: string | null
   prescreen: string | null
-  fetch_requested_at: string | null
   application_id: number | null
   duplicate_of: number | null
   attempts: number
@@ -40,7 +39,6 @@ export function toAdSummary(row: AdRow): AdSummary {
     state: row.state,
     evaluation: row.evaluation ? (JSON.parse(row.evaluation) as AdEvaluation) : null,
     prescreen: row.prescreen ? (JSON.parse(row.prescreen) as AdPrescreen) : null,
-    fetchRequestedAt: row.fetch_requested_at,
     applicationId: row.application_id,
     duplicateOf: row.duplicate_of,
     attempts: row.attempts,

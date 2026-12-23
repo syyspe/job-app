@@ -119,7 +119,6 @@ export interface AdSummary {
   state: AdState
   evaluation: AdEvaluation | null
   prescreen: AdPrescreen | null
-  fetchRequestedAt: string | null
   applicationId: number | null
   duplicateOf: number | null
   attempts: number
