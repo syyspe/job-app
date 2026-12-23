@@ -6,6 +6,7 @@ again, only checked.
 """
 
 from agents import ask, work
+from found import found_already, record_found
 from gates import Result
 from plan_gates import plan_gates, stray_work
 from session import Session
@@ -33,7 +34,8 @@ def plan_stage(job):
 def plan_check(job):
     """A new session every time: it must not know the previous verdict."""
     checker = Session(job.run, "plan-check", "autopilot-plan-check")
-    report = ask(checker, f"Check {job.plan} against {job.brief}.")
+    report = ask(checker, f"Check {job.plan} against {job.brief}.{found_already(job)}")
+    record_found(job, checker.stage, report["found"])
     findings = "\n".join(f"- {finding}" for finding in report["findings"])
     if report["verdict"] == "PASS":
         return Result("the plan check", output=findings)

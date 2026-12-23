@@ -57,10 +57,13 @@ def docs_gates(job):
         return Result("the docs are committed", branch_problem(job) or job.worktree.dirt())
 
     def alone():
-        others = [p for p in changed_files(new_commits(job)) if not p.startswith("docs/")]
+        others = [
+            path for path in changed_files(new_commits(job))
+            if not path.startswith("docs/") and path != job.found
+        ]  # fmt: skip
         return Result("only docs changed", others and (
-            "only files in docs/ may change. Take these out of your commits:\n"
-            + "\n".join(others)
+            f"only files in docs/ may change, and {job.found}. Take these out of "
+            "your commits:\n" + "\n".join(others)
         ))  # fmt: skip
 
     def in_step():

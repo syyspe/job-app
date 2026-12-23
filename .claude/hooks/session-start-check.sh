@@ -6,9 +6,10 @@
 #      the source repo in .claude/skeleton.json: that is pointed at the meta
 #      skill instead, on every branch.
 #   2. Configured repo — report where the current branch stands in the loop
-#      and what the next action is (on the default branch: which streams are
-#      done, in progress and not started, via the sdlc skill's streams.sh).
-#      The stage is derived from the artifact
+#      and what the next action is (on the default branch: which streams
+#      are in progress, ready to start or waiting for another, which splits
+#      are finished, and which found problems are undecided, via the sdlc
+#      skill's streams.sh). The stage is derived from the artifact
 #      chain itself — which of brief/plan are committed in HEAD for the
 #      branch slug, and whether code has landed since the plan commit —
 #      never from separate state and never from an approval flag. Every
@@ -110,15 +111,24 @@ run git checkout -b <slug>, then write brief/<slug>.md from brief/TEMPLATE.md."
 # can't drift. Local refs only: no fetch here, to keep session start fast.
 default_branch_status() {
   streams=$(bash .claude/skills/sdlc/streams.sh 2>/dev/null) || streams=""
-  waiting=$(printf '%s\n' "$streams" | awk -F'\t' '$2 == "not started" { print "  " $1 }')
+  ready=$(printf '%s\n' "$streams" | awk -F'\t' '$2 == "not started" && $3 == "ready" { print "  " $1 }')
+  waiting=$(printf '%s\n' "$streams" | awk -F'\t' '$2 == "not started" && $3 != "ready" { print "  " $1 " — " $3 }')
   active=$(printf '%s\n' "$streams" | awk -F'\t' '$2 == "in progress" { print "  " $1 " — " $3 }')
+  finished=$(printf '%s\n' "$streams" | awk -F'\t' '$2 == "finished" { print $3 ": every stream of this split is done." }')
+  undecided=$(printf '%s\n' "$streams" | awk -F'\t' '$2 == "undecided" { print $3 ": problems found along the way, not decided on yet." }')
 
   printf 'Loop status: on the default branch (%s) — no work stream checked out.\n' "$slug"
   printf 'Streams, as of the last git fetch:\n'
-  printf 'Not started:\n%s\n' "${waiting:-  none}"
+  printf 'Not started:\n%s\n' "${ready:-  none}"
+  [ -z "$waiting" ] || printf 'Waiting for another stream:\n%s\n' "$waiting"
   printf 'In progress:\n%s\n\n' "${active:-  none}"
 
-  if [ -n "$waiting" ]; then
+  [ -z "$finished" ] || printf '%s\nTell the user, and offer to fold it into the
+docs and delete it (the sdlc skill, "Splits").\n\n' "$finished"
+  [ -z "$undecided" ] || printf '%s\nTell the user, and offer to decide which become
+briefs (the sdlc skill, "Problems found along the way").\n\n' "$undecided"
+
+  if [ -n "$ready" ]; then
     printf 'Next: ask the user which to do — start a not-started brief, lowest
 number first (git checkout -b <slug> origin/HEAD; its brief is already
 committed, so it opens at Stage 2), or %s\n' "$NEW_BRIEF"
@@ -140,7 +150,8 @@ no plans and no code.
 Next: write each brief as brief/<slug>.md from brief/TEMPLATE.md, each taking
 its own sequence number (the sdlc skill says how), interviewing the user one
 question at a time, and commit them. Then ship by Stage 4's light path. Full
-instructions: .claude/skills/sdlc/stages/1-brief.md
+instructions: .claude/skills/sdlc/stages/1-brief.md, or 1-split.md beside it
+when the briefs are one piece of work cut into streams.
 
 $HOWTO"
     ;;

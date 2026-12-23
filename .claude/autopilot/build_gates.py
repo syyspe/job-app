@@ -145,7 +145,7 @@ def protected_changes(job):
     in the history."""
     tree = job.worktree
     files = changed_files(new_commits(job))
-    problems = [path for path in files if path.startswith(PROTECTED)]
+    problems = [path for path in files if path.startswith(PROTECTED) and path != job.found]
     problems += [path for path in files if path.startswith("plans/") and path != job.plan]
     before, now = (sections(tree.read(ref, job.plan) or "") for ref in (job.start, "HEAD"))
     if before["Work order"] != now.get("Work order"):

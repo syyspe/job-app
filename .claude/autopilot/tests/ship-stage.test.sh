@@ -36,8 +36,8 @@ stopped() {
 
 # --- From a brief to a PR.
 fixture && writes 1 && agent 2 "$PASS" && builds 3
-agent 6 '{"verdict": "PASS WITH CONCERNS", "findings": ["odd name"]}'
-agent 7 '{"important": [], "nits": ["long line"]}'
+agent 6 '{"verdict": "PASS WITH CONCERNS", "findings": ["odd name"], "found": []}'
+agent 7 '{"important": [], "nits": ["long line"], "found": []}'
 autopilot
 same "ships" "$code $(calls)" "0 7"
 # ending [with its dependencies] [proof page]: what a finished run says.
@@ -118,8 +118,26 @@ approves 1 && autopilot
 expect "nothing to prove: no page" "$out" "1. Read the PR, its Assumptions first.
 2. Try it."
 
+same "nothing found: no section" "$(body | grep -c 'Found along the way')" 0
+
+# --- Problems found along the way are the user's to decide on.
+built && by_hand "printf '# Found along the way — x\n\n- old bug (found in build)\n' >$FOUND
+git add -A; git commit -qm found" && approves 1
+autopilot
+expect "the PR lists what was found" "$(body)" "## Found along the way, not caused by this change
+
+- old bug (found in build)
+
+"
+same "its file isn't unplanned" "$(body | grep -c "^- .$FOUND")" 0
+expect "the ending says what to do with it" "$out" ".autopilot/proof/001-export.html
+   The PR lists problems that this change didn't cause. To pick the ones that become
+   briefs, start claude in the worktree below and ask for it. After the merge, a
+   session on the default branch reminds you.
+2. Try it."
+
 # --- Failures on the way are in the PR, and how a run stopped in run.md.
-built && agent 1 '{"verdict": "FAIL", "findings": ["x"]}'
+built && agent 1 '{"verdict": "FAIL", "findings": ["x"], "found": []}'
 agent 2 "$DONE" "echo '# f' >>src/export.sh; git commit -qam Fix -m 'Step: 1'"
 echo simple-code >"$fake/2.skills" && approves 3
 autopilot
@@ -231,12 +249,15 @@ same "stale docs are sent back" "$code $(calls)" "0 4"
 expect "with the finding" "$(cat "$fake/4.prompt")" "This failed the gate 'doc-check is clean'"
 expect "the last summary counts" "$(body)" "Updated the other page."
 
+documented && agent 3 "$DOCS_DONE" "$FINDS; $UPDATE" && autopilot
+same "docs with a found problem" "$code $(git show "001-export:$FOUND")" "0 - old bug"
+
 # docs_fail <name> <expected problem> <script the docs agent runs>
 docs_fail() {
   documented && set_config 's/"gate_retries": 2/"gate_retries": 0/' && agent 3 "$DOCS_DONE" "$3"
   stopped "docs: $1" "$2" "$BUILT"
 }
-docs_fail "other files" "only files in docs/ may change. Take these out of your commits:
+docs_fail "other files" "only files in docs/ may change, and $FOUND. Take these out of your commits:
 src/export.sh" "echo '# x' >>src/export.sh; $UPDATE"
 docs_fail "not committed" "gate 'the docs are committed' failed 1 times. The last time:
 M docs/architecture.md" "echo more >>docs/architecture.md"

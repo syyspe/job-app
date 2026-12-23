@@ -76,8 +76,8 @@ Existing hooks keep running as guardrails.
 
 | Stage | Agent | Gates, checked by the runner |
 |---|---|---|
-| Preflight | none | `config.json` says whether to sandbox (before anything else; `run.py` exits 2 without it); with the sandbox on, its tools are installed; repo bootstrapped; brief committed, with no template placeholders; worktree clean; setup command works; test command set and green, with E2E if set (red, when the build continues after a `Red:` commit), lint passes too, and neither leaves files behind; `claude` and `gh` authenticated; the stream has no open or merged PR; origin would take a push of the branch; no other run on this slug |
-| Plan | `autopilot-plan` | Plan committed and the only file changed; required sections present, no placeholders; the Work order's steps are numbered 1, 2, 3 and each says `test:`; the Proof section says None, or each entry gives a command or an `e2e` test in backticks or says None, and an `e2e` test has an E2E command to run it; no overlap with another stream's Affected files, unless the brief's Related streams names that stream |
+| Preflight | none | `config.json` says whether to sandbox (before anything else; `run.py` exits 2 without it); with the sandbox on, its tools are installed; repo bootstrapped; brief committed, with no template placeholders; every stream in its `needs` done; worktree clean; setup command works; test command set and green, with E2E if set (red, when the build continues after a `Red:` commit), lint passes too, and neither leaves files behind; `claude` and `gh` authenticated; the stream has no open or merged PR; origin would take a push of the branch; no other run on this slug |
+| Plan | `autopilot-plan` | Plan committed and the only file changed, but for the found file (below); required sections present, no placeholders; the Work order's steps are numbered 1, 2, 3 and each says `test:`; the Proof section says None, or each entry gives a command or an `e2e` test in backticks or says None, and an `e2e` test has an E2E command to run it; no overlap with another stream's Affected files, unless the brief's Related streams names that stream |
 | Plan check | `autopilot-plan-check` (fresh, read-only) | Verdict PASS. It stands in for the user approving `ExitPlanMode`: does the plan cover each item of the brief's "What done looks like", and can it be built from the file alone |
 | Build: red, per step | `autopilot-build` | One new commit, subject `Red:`; it touches tests, by `test_files` in `config.json` (plus stubs, which are listed in the log); **the runner runs the tests and they fail** |
 | Build: green, per step | same session | Code committed, tree clean; **the runner runs the tests and they pass** (Test, then E2E if `CLAUDE.md` has it); lint passes; test files unchanged since `Red:`, or the commit message says why in a `Test-change:` line |
@@ -87,16 +87,28 @@ Existing hooks keep running as guardrails.
 | Verify | `verifier` (fresh; also the interactive one) | Verdict PASS or PASS WITH CONCERNS, whose concerns are logged for the PR; it changed nothing. The runner's own test run on that commit is the build's last gate, or preflight's |
 | Review | `autopilot-review` (fresh) | No Important findings left; it changed nothing; it loaded the `review` skill, and `security-review` too when the branch touches `security_paths` in `config.json` |
 | Rework | the build session | A new commit, not a `Red:` one, with the `Step:` line of a built step; the plan's or the code's; the green gates |
-| Docs | `autopilot-docs` | Committed; only `docs/` changed; `doc-check.py` clean; tests and lint pass. No agent starts when `doc-check.py` is clean and the plan's Docs section says None, or when it can't run, which the PR then says |
+| Docs | `autopilot-docs` | Committed; only `docs/` changed, but for the found file; `doc-check.py` clean; tests and lint pass. No agent starts when `doc-check.py` is clean and the plan's Docs section says None, or when it can't run, which the PR then says |
 | Ship | none | The runner pushes and opens a draft PR, and ends with what is left to the user (`finish.py`) |
 
 Lint is checked with each step's code and skills at every checkpoint, not at
 the end of the build: a skill loaded after the code is written is no use. A step that names no test
 has only the green checkpoint.
 
-On every stage: no commit touches `.claude/`, `.github/`, `REVIEW.md` or the
-brief, so an agent can't loosen its own gates. A brief that needs those files is not
-autopilot work.
+On every stage: no commit touches `.claude/`, `.github/`, `REVIEW.md` or
+`brief/`, except the found file, so an agent can't loosen its own gates. A brief that needs those files is not
+autopilot work. For the same reason a run never edits or deletes a split's
+shared document (`brief/split-<name>.md`): when the last stream was built
+here, the next session on the default branch says that it's finished.
+
+**Problems the stream didn't cause** go in `brief/found-<slug>.md`, the one
+file in `brief/` that a run may change (`Job.found`). The plan, build and docs
+agents write it themselves. The plan check, the verifier and the reviewer change
+nothing, so they return a list `found`, and the runner commits it (`found.py`)
+whatever the verdict. Every judge is a new session, so its prompt names the file
+and asks for only what isn't in it. Nothing compares the entries: a duplicate
+costs a line. The PR lists them. The run writes no briefs from them, since which
+ones are worth a stream is the user's call: made on the PR's branch, or after
+the merge, when `streams.sh` prints the file as undecided.
 
 **A failed gate** goes back to the same session with its output, up to
 `gate_retries` times per gate, then the run stops. After a fix all the stage's

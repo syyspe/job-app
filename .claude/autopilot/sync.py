@@ -32,12 +32,8 @@ def sync(job):
 
 
 def combine(tree, how):
-    # The branch's own committer, who may not be the one in the global config.
-    name, email = tree.git("log", "-1", "--format=%cn%n%ce").splitlines()
     options = ["--no-ff", "--no-edit"] if how == "merge" else []
-    done = tree.call(
-        "-c", f"user.name={name}", "-c", f"user.email={email}", how, *options, DEFAULT
-    )  # fmt: skip
+    done = tree.call(*tree.own_committer(), how, *options, DEFAULT)
     if done.returncode:
         conflicts = tree.git("diff", "--name-only", "--diff-filter=U")
         tree.call(how, "--abort")

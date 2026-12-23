@@ -64,6 +64,11 @@ class Job:
     def plan(self):
         return f"plans/{self.slug}.plan.md"
 
+    @property
+    def found(self):
+        """Problems the stream came across and didn't cause. Not there without any."""
+        return f"brief/found-{self.slug}.md"
+
 
 @contextmanager
 def only_run(directory):

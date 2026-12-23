@@ -130,6 +130,12 @@ autopilot
 same "an explained test change passes" "$code" 0
 expect "the reason is logged" "$(gate_log)" "(Print it): it lacked a comment"
 
+# So may the file with what was found along the way.
+planned && builds 2 && agent 3 "$DONE" "$FINDS; $GREEN"
+autopilot
+same "a found problem passes" "$code" 0
+same "and is kept" "$(git -C "$work" show "HEAD:$FOUND")" "- old bug"
+
 # --- A step may take several commits.
 planned && builds 2
 agent 3 "$DONE" "$GREEN; echo '# b' >>src/export.sh; git commit -qam 'Simplify' -m 'Step: 1'"

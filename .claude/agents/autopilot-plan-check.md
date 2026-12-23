@@ -59,3 +59,8 @@ findings.
 - `findings`: one string each, with the place in the plan and what is wrong,
   concrete enough for its author to fix without asking you. Empty if there
   are none.
+- `found`: one string for each problem you came across that the branch didn't
+  cause and doesn't fix: a bug, a security hole or an inconsistency, with the
+  file and line and what goes wrong. For a security hole, only that the file has
+  one: this goes into the repo. Don't go looking for them. They don't count
+  against the plan. Empty if there are none.

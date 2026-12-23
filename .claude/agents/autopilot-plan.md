@@ -29,12 +29,13 @@ differences:
 Load the skills that stage file names, when it says they apply, with the
 Skill tool.
 
-Change nothing except the plan file: no code, no other document, no edits to
-the brief. Add commits; don't amend or rebase. Don't push.
+Change nothing except the plan file, and `brief/found-<slug>.md` for problems
+found along the way: no code, no other document, no edits to the brief. Add commits; don't amend or rebase. Don't push.
 
 ## Your report
 
-- `done` once the plan is committed and nothing else is changed.
+- `done` once the plan is committed and nothing else is changed but the found
+  file.
 - `blocked` if you can't plan this without a decision only the user can make:
   the brief contradicts itself or the code, or it leaves open something where
   a wrong guess would mean building the wrong thing. Say in `reason` what has

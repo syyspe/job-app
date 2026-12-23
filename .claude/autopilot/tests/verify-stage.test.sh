@@ -8,8 +8,8 @@ set -uo pipefail
 
 BUILT="plan|Red: export prints|Print it|Tidy up"
 FIX="echo '# fixed' >>src/export.sh; git commit -qam 'Fix it' -m 'Step: 1'"
-fails() { echo "{\"verdict\": \"FAIL\", \"findings\": [\"$1\"]}"; }
-bug() { echo "{\"important\": [\"$1\"], \"nits\": []}"; }
+fails() { echo "{\"verdict\": \"FAIL\", \"findings\": [\"$1\"], \"found\": []}"; }
+bug() { echo "{\"important\": [\"$1\"], \"nits\": [], \"found\": []}"; }
 set_rounds() { set_config "s/\"rework_rounds\": 2/\"rework_rounds\": $1/"; }
 
 # built: a fixture whose stream is built by hand. Call 1 is the verifier's.
@@ -35,8 +35,8 @@ expect "gets the base" "$(cat "$fake/2.prompt")" "base commit is $(cat "$dir/bas
 same "no security review" "$(grep -c security "$fake/2.prompt")" 0
 
 # --- Concerns and nits are logged, and stop nothing.
-built && agent 1 '{"verdict": "PASS WITH CONCERNS", "findings": ["odd name"]}'
-reviews 2 '{"important": [], "nits": ["long line"]}'
+built && agent 1 '{"verdict": "PASS WITH CONCERNS", "findings": ["odd name"], "found": []}'
+reviews 2 '{"important": [], "nits": ["long line"], "found": []}'
 autopilot
 same "concerns pass" "$code $(calls)" "0 2"
 expect "concerns are logged" "$(gate_log)" '"output": "PASS WITH CONCERNS\n- odd name"'
@@ -83,7 +83,7 @@ stopped "verify and review share the rounds" "gate 'the verifier's verdict' stil
 - three" "$BUILT|Fix it|Fix it"
 same "no third round" "$(calls)" 6
 expect "warns that a new run may miss it" "$out" "Settle these before the next run"
-built && set_rounds 0 && agent 1 '{"verdict": "FAIL", "findings": []}'
+built && set_rounds 0 && agent 1 '{"verdict": "FAIL", "findings": [], "found": []}'
 stopped "no rounds" "FAIL, without findings" "$BUILT"
 same "no rounds: no rework" "$(calls)" 1
 built && agent 1 "$(fails one)" && agent 2 "$BLOCKED"
@@ -110,6 +110,33 @@ built && agent 1 "$(fails 'an unplanned file')" && approves 3
 fixes 2 "sed -i 's/^None\$/- A file/' $P; git commit -qam 'Note it' -m 'Step: 1'"
 autopilot
 same "a fix to the plan alone" "$code" 0
+
+# --- Problems the stream didn't cause: reported by a judge, recorded by the runner.
+found_file() { git -C "$work" show "HEAD:$FOUND" 2>&1; }
+built && agent 1 "${PASS/\"found\": []/\"found\": [\"src/a:1 old bug\"]}"
+by_hand "GIT_COMMITTER_EMAIL=own@example.com git commit -q --amend --no-edit"
+reviews 2 '{"important": ["src/export.sh:1 no quotes"], "nits": [], "found": ["src/b:2 leaks", "src/c:3 slow"]}'
+fixes 3 && approves 4
+autopilot
+same "found problems stop nothing" "$code $(calls)" "0 5"
+same "are committed, and a fix still counts" "$(subjects)" \
+  "$BUILT|Record what verify found|Record what review found|Fix it"
+same "with the stage that found them" "$(found_file)" "# Found along the way — 001-export
+
+- src/a:1 old bug (found in verify)
+- src/b:2 leaks (found in review)
+- src/c:3 slow (found in review)"
+same "as the branch's committer" "$(git log -1 --format='%ae %ce' --grep='verify found' 001-export)" \
+  "own@example.com own@example.com"
+same "the first judge hears of no file" "$(grep -c "$FOUND" "$fake/1.prompt")" 0
+expect "the next ones do" "$(cat "$fake/2.prompt")" "$FOUND has the problems found already"
+expect "in every round" "$(cat "$fake/5.prompt")" "$FOUND has the problems found already"
+approves 6 && autopilot
+same "the next run can read the found file's commits" "$code $(calls)" "0 7"
+
+built && set_rounds 0
+reviews 2 '{"important": ["bug"], "nits": [], "found": ["src/b:2 leaks"]}' && agent 1 "$PASS"
+stopped "found, then stopped" "- bug" "$BUILT|Record what review found"
 
 # --- The security review.
 secured() { built && by_hand "mkdir api; echo x >api/a; git add -A; git commit -qm x -m 'Step: 2'"; }

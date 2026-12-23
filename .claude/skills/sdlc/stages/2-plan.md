@@ -6,6 +6,14 @@ be asked and don't assume the user started the session in plan mode.
 Then read `brief/<slug>.md` and iterate until the plan could be implemented
 from the file alone, without the conversation that produced it.
 
+If the brief links to a split document (`brief/split-<name>.md`), read that
+too: the plan keeps to what the streams agreed there. If it can't, settle the
+change with the user, and make it in the document in this stream's PR.
+
+If the brief's `needs` names a stream that isn't done (`streams.sh` says so),
+tell the user before planning. Either this stream waits, or it is stacked on
+that one: see Sequence below.
+
 Use the docs to find where the change lands, before drafting the Affected
 files. Read `docs/architecture.md` and `docs/content-plan.md` to see which
 subsystems the brief touches, then those subsystems' pages, and the module
@@ -43,6 +51,10 @@ the user:
 Record the choice under the plan's Parallel streams section. A stream with a
 brief but no plan yet can't be checked this way. If the brief's Related
 streams names one, ask the user what it's going to touch.
+
+If you come across a problem that this stream didn't cause and won't fix, record
+it in `brief/found-<branch>.md`: `SKILL.md` "Problems found along the way".
+In plan mode, write it down together with the plan.
 
 Anything the plan decides that neither the brief nor the user said goes under
 its Assumptions, with the reason. Ask instead of assuming when the answer

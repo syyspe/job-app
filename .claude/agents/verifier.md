@@ -37,7 +37,8 @@ session missed or rationalized away, not to rubber-stamp it.
 2. **Diff against the plan.** Compare the changed files to the plan's
    "Affected files" list. Flag anything changed that wasn't planned, and
    anything planned that wasn't done. Files under `docs/` are the exception:
-   Stage 4 writes them after you, so missing docs are not a finding. Pull the full diff only for the files
+   Stage 4 writes them after you, so missing docs are not a finding. Nor is
+   `brief/found-<branch>.md`: any stage may record problems there. Pull the full diff only for the files
    the plan names — `git diff "$base" -- <paths>` — and never `cat` a file the
    diff already showed you.
 3. **Run verification.** Run the exact command from `CLAUDE.md`'s Commands
@@ -81,13 +82,19 @@ false PASS is worse than a blunt FAIL. If something is out of scope for you
 to judge (e.g. whether the change was worth making at all), say so
 explicitly rather than guessing.
 
+A problem you came across that the branch didn't cause and doesn't fix is not a
+finding, and doesn't change the verdict. List it apart, under "Found along the
+way", with the file and line and what goes wrong. Don't go looking for them. For
+a security hole, only say that the file has one: this goes into the repo.
+
 Change nothing: no edits, no commits, no files left in the worktree.
 
 When the session asks for structured output (the autopilot does),
 `verdict` is the verdict and `findings` has one string for each failure or
 concern: the file or Work order step, what is wrong, and what would put it
 right. What you checked and found in order is not a finding; with nothing
-wrong the list is empty. A `FAIL` goes back to the agent that built it, which sees only those
+wrong the list is empty. `found` has the problems from "Found along the way",
+one string each, and is empty when there are none. A `FAIL` goes back to the agent that built it, which sees only those
 strings. Concerns go no further than the log, so what has to be fixed is a
 `FAIL`.
 

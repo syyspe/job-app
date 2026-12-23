@@ -119,6 +119,12 @@ class Repo:
         added = self.git("log", "--diff-filter=A", "--format=%H", "-1", "--", plan)
         return [commit for commit in self.commits(f"{added}..HEAD") if commit.is_build]
 
+    def own_committer(self):
+        """Options for a commit by the branch's own committer, who may not be
+        the one in the global config."""
+        name, email = self.git("log", "-1", "--format=%cn%n%ce").splitlines()
+        return ["-c", f"user.name={name}", "-c", f"user.email={email}"]
+
     def set_aside(self, branch, commit, patch):
         """Puts the worktree on `branch` at `commit`, clean. What that takes
         away goes to the file `patch`. Returns whether there was anything."""
