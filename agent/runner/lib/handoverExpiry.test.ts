@@ -32,16 +32,10 @@ test('a deadline that is not an ISO date is ignored', () => {
   expect(handoverExpired(seen, { waitDays, now: new Date(2026, 10, 21) })).toBe(false)
 })
 
-test('a requested ad outlives the wait until its deadline has passed', () => {
-  const seen = ad('2026-11-01 08:00:00', '2026-11-30', '2026-11-07 20:00:00')
+test('a deadline after the wait does not extend it', () => {
+  const seen = ad('2026-11-10 22:30:00', '2026-11-30', '2026-11-11 08:00:00')
 
-  expect(handoverExpired(seen, { waitDays, now: new Date(2026, 10, 30, 23, 59) })).toBe(false)
-  expect(handoverExpired(seen, { waitDays, now: new Date(2026, 11, 1, 0, 0) })).toBe(true)
-})
-
-test('a requested ad without a deadline keeps the normal wait', () => {
-  const seen = ad('2026-11-10 22:30:00', '', '2026-11-11 08:00:00')
-
+  expect(handoverExpired(seen, { waitDays, now: new Date('2026-11-17T22:29:59Z') })).toBe(false)
   expect(handoverExpired(seen, { waitDays, now: new Date('2026-11-17T22:30:00Z') })).toBe(true)
 })
 
