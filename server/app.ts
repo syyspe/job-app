@@ -16,6 +16,7 @@ import { jsonErrorHandler } from './middleware/errors.ts'
 import { requestLogging } from './middleware/requestLogging.ts'
 import type { RunnerSpawner } from './lib/agentRunner.ts'
 import { DEFAULT_PAGE_SIZE } from './lib/config.ts'
+import { HttpError } from './lib/httpError.ts'
 import { createLogger } from './lib/logger.ts'
 import type { Logger } from './lib/logger.ts'
 
@@ -37,6 +38,10 @@ function mountAgentRuns(app: ExpressApp, db: Database.Database, runner: RunnerSp
   if (!runner) return
   app.use('/api/agent', requireAgentAccess(db))
   app.use('/api', createAgentRunsRouter(db, runner))
+}
+
+function rejectUnknownPath(): never {
+  throw new HttpError(404, 'not found')
 }
 
 export function createApp(
@@ -64,10 +69,11 @@ export function createApp(
   mountAgentRuns(app, db, runner)
   app.use('/api/users', requireAdmin(db))
   app.use('/api', createUsersRouter(db, uploadsDir))
+  app.use('/api', rejectUnknownPath)
   if (staticDir) {
     app.use(express.static(staticDir))
     app.use((req, res, next) => {
-      if (req.method !== 'GET' || req.path.startsWith('/api')) {
+      if (req.method !== 'GET') {
         next()
         return
       }
