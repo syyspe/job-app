@@ -13,8 +13,14 @@ export function parsePageSize(raw: string | undefined): number {
   return size
 }
 
-export function parsePort(_raw: string | undefined): number {
-  return NaN
+// An empty value counts as unset, as with parseTls. 0 picks a free port.
+export function parsePort(raw: string | undefined): number {
+  if (!raw) return 3001
+  const port = Number(raw)
+  if (!/^\d+$/.test(raw) || port > 65535) {
+    throw new Error(`PORT must be a whole number from 0 to 65535 (got "${raw}")`)
+  }
+  return port
 }
 
 export function parseLogLevel(raw: string | undefined): LogLevel {

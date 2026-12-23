@@ -45,7 +45,8 @@ default, so it fails fast at startup if either is missing:
 
 Six more are optional:
 
-- `PORT` — the port the API listens on (default 3001)
+- `PORT` — the port the API listens on (default 3001). An empty value counts as
+  unset. Anything that isn't a whole number from 0 to 65535 fails at startup.
 - `LISTEN_HOSTS` — the addresses the API listens on, comma-separated (e.g.
   `127.0.0.1,192.168.100.9`), all on the one `PORT`. Unset, it listens on
   all interfaces. A list with an empty entry, or an address that can't be
