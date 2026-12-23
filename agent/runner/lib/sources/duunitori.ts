@@ -1,7 +1,7 @@
-// Duunitori (duunitori.fi), hand-over: an ad is fetched only when the user
-// clicks Fetch, or, with `fetch: "automatic"`, when the pre-screen calls it
-// promising (docs/job-search-agent.md §10). Only the alert's own ad URL is
-// fetched, never a search, category or related-ad page.
+// Duunitori (duunitori.fi), hand-over: with `fetch: "automatic"`, an ad is
+// fetched when the pre-screen calls it promising (docs/job-search-agent.md
+// §10). Only the alert's own ad URL is fetched, never a search, category or
+// related-ad page.
 //
 // Alerts ("Duunivahti") come from duunivahti@duunitori.fi with subjects like
 // "Duunitori löysi sinulle 13 työpaikkaa - …". The matched ads come first,

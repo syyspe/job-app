@@ -548,12 +548,11 @@ words; ads still in progress aren't listed.
    1000). If a site's terms rule fetching out, switching its connector's
    `mode` to `handover` is a one-line change. `fetch` is read for every
    source with a fetcher: `"automatic"` (the default) fetches every ad the
-   pre-screen calls promising, `"requested"` fetches a hand-over ad only
-   once a Fetch request marks it (the inbox no longer has a Fetch button, so
-   under `"requested"` hand ads over through MCP's `handover_ad`). Set Duunitori's to `"automatic"` as above;
-   `"requested"` is the rollback if its terms ever rule automatic fetching
-   out. Why Duunitori is fetched at all, and the limits on it, are in
-   `docs/job-search-agent.md` §10.
+   pre-screen calls promising, `"requested"` fetches no ads, so hand them
+   over through MCP's `handover_ad`. Set Duunitori's to `"automatic"` as
+   above; `"requested"` is the rollback if its terms ever rule automatic
+   fetching out. Why Duunitori is fetched at all, and the limits on it, are
+   in `docs/job-search-agent.md` §10.
 
 The parsers were written from real alerts and pages kept in
 `~/.config/job-agent/samples/<source>/`, outside the repository. When a
@@ -648,12 +647,11 @@ and alert sources must already be set up. Drafting is not needed: no
   unscreened ads (hand-over ads in `awaiting_handover`, automatic ones in
   `new`, oldest first, up to `prescreen.perRunCap`). An ad the pre-screen
   calls not promising is dismissed at once, with its verdict kept. Then it
-  fetches the promising ones and any with a Fetch request, within each
-  source's daily cap and delay. A fetched ad goes to `ready`, or to
-  `duplicate` when it matches an earlier ad or application. A page that is
-  gone fails the ad, any other fetch failure records an attempt, and a 401,
-  403, 429 or 503 stops that source for the day as a `blocked` failure. The
-  fetched ads are evaluated in the same run.
+  fetches the promising ones, within each source's daily cap and delay. A
+  fetched ad goes to `ready`, or to `duplicate` when it matches an earlier ad
+  or application. A page that is gone fails the ad, any other fetch failure
+  records an attempt, and a 401, 403, 429 or 503 stops that source for the
+  day as a `blocked` failure. The fetched ads are evaluated in the same run.
 
   It prints the same sentences the summary opens with ("Read 2 new emails.
   Pre-screening found 4 interesting job titles and set aside 9. Evaluation

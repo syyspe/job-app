@@ -49,9 +49,8 @@ export interface DailyRunFixture {
   close: () => Promise<void>
 }
 
-// Sources that fetch: every page holds the same ad text. 'fetching' is a
-// hand-over source fetching on request, 'auto' an automatic one fetching what
-// the pre-screen calls promising.
+// Sources that fetch what the pre-screen calls promising: every page holds the
+// same ad text. 'fetching' is a hand-over source, 'auto' an automatic one.
 function fetchingSource(steps: string[], id: string, mode: SourceConnector['mode']): SourceConnector {
   return {
     id,
@@ -82,7 +81,7 @@ function fixtureOptions(fixture: Omit<DailyRunFixture, 'options' | 'close'>, ove
     },
     fetch: {
       connectors: [fetchingSource(steps, 'fetching', 'handover'), fetchingSource(steps, 'auto', 'automatic')],
-      sources: { fetching: { ...ON, fetch: 'requested' }, auto: { ...ON, fetch: 'automatic' } },
+      sources: { fetching: { ...ON, fetch: 'automatic' }, auto: { ...ON, fetch: 'automatic' } },
       today: '2026-11-20',
       httpFor: () => ({ dayEnded: false, get: async () => ({ kind: 'gone' }) }),
     },
