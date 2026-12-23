@@ -18,7 +18,7 @@ In the order to fix them. Bug numbers are the ones in the next table.
 | `063-json-body-limit` | 2 | committed | done | — |
 | `064-local-times` | 3 | committed | done | — |
 | `065-forms-keep-text` | 7 | committed | done | 062 |
-| `066-api-404-and-port` | 4, 5 | committed | open | 061, 063 |
+| `066-api-404-and-port` | 4, 5 | committed | done | 061, 063 |
 | `067-retire-fetch-request` | 8 | committed | open | 063 |
 
 The rules for picking the next stream are the ones in
@@ -48,8 +48,8 @@ step removes or rewrites that entry, and any other that repeats it.
 | 1 | A second server on the same database marks a live agent run as interrupted, even if it then fails to bind its port | [api-core](subsystems/api-core/README.md#gotchas) |
 | 2 | JSON requests over 100 kB are refused with a 413 | Removed; the limit is now 1 MB, see [api-core](subsystems/api-core/README.md#a-request-in-mount-order) and [applications](subsystems/applications/README.md#gotchas) |
 | 3 | "Created" and "Updated" show UTC as if it were local time | Removed; see [web-core](subsystems/web-core/README.md#dates-and-times) |
-| 4 | An unknown `/api` path answers with an HTML 404 when logged in | [api-core](subsystems/api-core/README.md#gotchas) |
-| 5 | A `PORT` that isn't a number crashes with a stack trace | [api-core](subsystems/api-core/README.md#gotchas) |
+| 4 | An unknown `/api` path answers with an HTML 404 when logged in | Removed; see [api-core](subsystems/api-core/README.md#a-request-in-mount-order) |
+| 5 | A `PORT` that isn't a number crashes with a stack trace | Removed; see [api-core](subsystems/api-core/README.md#startup) |
 | 6 | Saving an open application row can undo newer changes | Removed; see [applications](subsystems/applications/README.md#saving-an-open-row) |
 | 7 | The add forms for applications and users clear even if the request fails | Removed; see [applications](subsystems/applications/README.md#the-screen) and [accounts](subsystems/accounts/README.md#managing-users) |
 | 8 | Nothing calls `POST /ads/:id/fetch-request`, though the runner still reads what it sets | Not a gotcha: only the endpoint table in [ad-inbox](subsystems/ad-inbox/README.md) says so |

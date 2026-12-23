@@ -17,7 +17,7 @@ routes themselves belong to [accounts](../accounts/README.md),
 | Task or question | Go to |
 |---|---|
 | Add a route to an existing resource | Its router in `server/routes/`; see [Adding a route](#adding-a-route) |
-| Add a router | `createApp` in `@file server/app.ts`, after `requireSession` |
+| Add a router | `createApp` in `@file server/app.ts`, after `requireSession` and before the catch-all, `rejectUnknownPath` |
 | Answer a client error | Throw `HttpError(status, message)`, `@file server/lib/httpError.ts` |
 | See how a thrown error becomes a response | `jsonErrorHandler` in `@file server/middleware/errors.ts` |
 | Log something in a request | `res.locals.log`; see [Logging](#logging) |
@@ -41,15 +41,15 @@ routes themselves belong to [accounts](../accounts/README.md),
 | Variable | Unset means |
 |---|---|
 | `DB_PATH`, `UPLOADS_DIR` | Exit 2 |
-| `PORT` | 3001 |
+| `PORT` | 3001. A set value is a whole number from 0 to 65535; 0 picks a free port |
 | `LISTEN_HOSTS` | All interfaces |
 | `PAGE_SIZE` | 7 (`DEFAULT_PAGE_SIZE`) |
 | `LOG_LEVEL` | `info` |
 | `TLS_CERT`, `TLS_KEY` | HTTP. Set together they give HTTPS and `Secure` cookies |
 | `AGENT_RUNNER_ROOT` | The repo root. For tests only |
 
-An empty value counts as unset for `LISTEN_HOSTS` and the two TLS variables.
-`npm run dev:server` uses that to turn TLS off.
+An empty value counts as unset for `PORT`, `LISTEN_HOSTS` and the two TLS
+variables. `npm run dev:server` uses that to turn TLS off.
 
 ## A request, in mount order
 
@@ -65,8 +65,13 @@ The order in `createApp` is the security model:
 | 6 | Config, applications, attachments, questions, ads | Any logged-in user, own rows only |
 | 7 | `requireAgentAccess` on `/api/agent`, then the runs router | 403 without agent access. Mounted only when `createApp` gets a `runner` |
 | 8 | `requireAdmin` on `/api/users`, then the users router | 403 for anyone but an admin |
-| 9 | Static files, then `index.html` for any other GET outside `/api` | Only when `createApp` gets a `staticDir` |
-| 10 | `jsonErrorHandler` | Turns anything thrown into a response |
+| 9 | `rejectUnknownPath` on `/api` | 404 `not found` for a path or method no router answered |
+| 10 | Static files, then `index.html` for any other GET | Only when `createApp` gets a `staticDir`. Nothing under `/api` gets this far |
+| 11 | `jsonErrorHandler` | Turns anything thrown into a response |
+
+**An unknown path isn't always a 404.** The access checks run first: without a
+session it is a 401, and under `/api/users` or `/api/agent` a 403 for someone
+without that access.
 
 **The JSON limit** is `JSON_BODY_LIMIT` in `server/app.ts`: 1,048,576 bytes of the
 whole body, so JSON escapes and letters such as ä cost more than one each. It
@@ -120,12 +125,8 @@ What may be logged is in `CLAUDE.md`, "Conventions".
 
 ## Gotchas
 
-These were confirmed by running them on 2026-12-22.
+This was confirmed by running it on 2026-12-22.
 
-- **An unknown `/api` path answers with HTML, not JSON.** With a session it
-  falls through to Express's own 404 page. Without one it is a JSON 401.
-- **`PORT` isn't validated.** A value that isn't a number crashes with a stack
-  trace and exit 1, unlike the other settings.
 - **The server can't start on a database from before user accounts.** The
   routers prepare queries on `applications.user_id` as they are built. Run
   `npm run seed` first: see
@@ -135,8 +136,9 @@ These were confirmed by running them on 2026-12-22.
 
 `server/lib/config.test.ts`, `logger.test.ts` and `migrations.test.ts`;
 `server/middleware/errors.test.ts` and `requestLogging.test.ts`;
-`server/routes/config.test.ts`. `server/index.test.ts` starts the real server as
-a process and checks its settings, listening addresses and exits.
+`server/routes/config.test.ts`. `server/app.test.ts` covers the static files and
+unknown paths. `server/index.test.ts` starts the real server as a process and
+checks its settings, listening addresses and exits.
 
 ## Modules
 

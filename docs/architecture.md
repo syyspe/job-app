@@ -130,6 +130,9 @@ the `XDG_*_HOME` variables. The agent never reads the server's `.env`.
   their unit tests, only `mcp/`'s run against the real server.
 - **A JSON body over 1 MB is a 413 for all three**: see
   [api-core](subsystems/api-core/README.md#a-request-in-mount-order).
+- **An unknown path or method under `/api` is a JSON error for all three**, as
+  any other failure is, never the web app's page: see
+  [api-core](subsystems/api-core/README.md#a-request-in-mount-order).
 - **The database outlives the code.** A schema change needs a migration: see
   [data-model](data-model.md#adding-a-field).
 - **The agent's private config, ad states and draft format** are agreed in
