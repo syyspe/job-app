@@ -48,9 +48,8 @@ directly. Then, in `runDaily`:
 1. **Collect** the alert emails and apply the title rules.
 2. **Expire hand-overs.** An ad in `awaiting_handover` is dismissed
    `handoverWaitDays` after it was first seen, or after its deadline day if that
-   is sooner. Only a deadline written `YYYY-MM-DD` counts. An ad that has one and
-   a stored fetch request waits for the deadline alone. A hand-over ad in `ready`
-   or `suitable` past its deadline goes too.
+   is sooner. Only a deadline written `YYYY-MM-DD` counts. A hand-over ad in
+   `ready` or `suitable` past its deadline goes too.
 3. **Check** Ollama. If it fails, steps 4 to 7 are skipped and no ad is touched.
 4. **Sync** the profile, if `syncFolder` is set.
 5. **Pre-screen** the new ads.

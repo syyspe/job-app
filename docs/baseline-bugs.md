@@ -19,7 +19,7 @@ In the order to fix them. Bug numbers are the ones in the next table.
 | `064-local-times` | 3 | committed | done | — |
 | `065-forms-keep-text` | 7 | committed | done | 062 |
 | `066-api-404-and-port` | 4, 5 | committed | done | 061, 063 |
-| `067-retire-fetch-request` | 8 | committed | open | 063 |
+| `067-retire-fetch-request` | 8 | committed | done | 063 |
 
 The rules for picking the next stream are the ones in
 [`job-search-agent.md` "Picking the next stream"](job-search-agent.md#picking-the-next-stream),
@@ -52,7 +52,7 @@ step removes or rewrites that entry, and any other that repeats it.
 | 5 | A `PORT` that isn't a number crashes with a stack trace | Removed; see [api-core](subsystems/api-core/README.md#startup) |
 | 6 | Saving an open application row can undo newer changes | Removed; see [applications](subsystems/applications/README.md#saving-an-open-row) |
 | 7 | The add forms for applications and users clear even if the request fails | Removed; see [applications](subsystems/applications/README.md#the-screen) and [accounts](subsystems/accounts/README.md#managing-users) |
-| 8 | Nothing calls `POST /ads/:id/fetch-request`, though the runner still reads what it sets | Not a gotcha: only the endpoint table in [ad-inbox](subsystems/ad-inbox/README.md) says so |
+| 8 | Nothing calls `POST /ads/:id/fetch-request`, though the runner still reads what it sets | Was only in the endpoint table of [ad-inbox](subsystems/ad-inbox/README.md#routes); the route and its row are removed |
 
 Reading the code for this plan added to three of them:
 
@@ -79,4 +79,4 @@ Made with the user on 2026-12-22.
 - **066:** bugs 4 and 5 share a stream, as each is a few lines of server setup.
 - **067:** remove the endpoint and what reads its mark. The setting
   `fetch: "requested"` stays as the Duunitori rollback and then means that
-  hand-over ads aren't fetched.
+  no ads are fetched.

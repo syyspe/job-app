@@ -56,8 +56,9 @@ Collecting, in `agent:collect` and as the first step of `agent:run`:
 
 Fetching, only in `agent:run`, after the [pre-screen](../model-steps/README.md):
 
-6. For each enabled source, `fetchSource` takes its waiting ads, oldest first,
-   that the pre-screen called promising or that carry a fetch request.
+6. For each enabled source with `fetch: "automatic"`, the default,
+   `fetchSource` takes its waiting ads that the pre-screen called promising,
+   oldest first.
 7. `fetchAd` gets the ad's own page through `PoliteHttp` and extracts the text.
 8. `applyFetch` turns the result into a move:
 
@@ -110,9 +111,9 @@ come in again.
   read again. Ads still stored are recognised by their key.
 - **An error while ingesting stops collecting**, and the same message comes
   first next time. A connector must therefore never throw on odd markup.
-- **`fetch: "requested"` leaves an automatic source's ads in `new` for good.**
-  The server takes fetch requests for hand-over ads only, and nothing sends them
-  now.
+- **`fetch: "requested"` fetches nothing**, despite its name. A hand-over
+  source's ads then wait for `handover_ad` in `mcp/` or expire. An automatic
+  source's stay in `new`, as they never expire.
 - **An ad too large to store is fetched again** on later runs, until its third
   attempt. Any other refusal by the API ends the fetch step.
 - **HTML is read with regular expressions**, so attribute order and class names
