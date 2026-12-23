@@ -1,6 +1,6 @@
 # Web core
 
-<!-- sources: src/main.tsx src/App.tsx src/App.css src/index.css src/components/NavBar.tsx src/components/ToastHost.tsx src/components/ToastProvider.tsx src/components/Pagination.tsx src/lib/api.ts src/lib/apiAction.ts src/lib/toast.ts src/lib/dates.ts src/lib/paging.ts -->
+<!-- sources: src/main.tsx src/App.tsx src/App.css src/index.css src/components/NavBar.tsx src/components/ToastHost.tsx src/components/ToastProvider.tsx src/components/Pagination.tsx src/lib/api.ts src/lib/apiAction.ts src/lib/toast.ts src/lib/useAddForm.ts src/lib/dates.ts src/lib/paging.ts -->
 
 Up: [architecture](../../architecture.md) · Index: [content plan](../../content-plan.md)
 
@@ -17,6 +17,7 @@ and [accounts](../accounts/README.md).
 |---|---|
 | Call an API route from the UI | Add a function to `@file src/lib/api.ts`; run it through `useApiAction` |
 | Add a screen | `View` and `NAV_ITEMS` in `@file src/components/NavBar.tsx`, then `@file src/App.tsx` |
+| Keep an add form's text when the add fails | `@file src/lib/useAddForm.ts` |
 | Show a message | `useToast` from `@file src/lib/toast.ts` |
 | Format a date or time | `@file src/lib/dates.ts`; see [Dates and times](#dates-and-times) |
 | Find the file a style belongs in | [Styling](#styling) |
@@ -52,8 +53,18 @@ Components never call `fetch`. A view's data hook goes through two layers:
 
 `run` catches everything and resolves either way. A caller that needs to know
 whether the task worked records it inside the task, as `onSaveAttachmentText`
-and `saveHandler` in `ApplicationsView.tsx` do. `saveHandler` also notes whether
-the error was an `ApiError`, and then rethrows it so that `run` shows the toast.
+and `saveHandler` in `ApplicationsView.tsx` do, and `change` in both
+`ApplicationsView.tsx` and `AdminView.tsx`. `change` and `onSaveAttachmentText`
+record it before the list reloads, so a failed reload still counts as done.
+`saveHandler` also notes whether the error was an `ApiError`, and then rethrows
+it so that `run` shows the toast.
+
+**`useAddForm(emptyInput, onSubmit)`** in `@file src/lib/useAddForm.ts` holds the
+input of the two add forms, `ApplicationForm` and `UserForm`. `onSubmit` resolves
+to whether the add went through, and the form clears only then. `adding` is true
+while it runs, and the forms disable their submit button with it. The hook
+catches nothing, so `onSubmit` must not reject: `change` never does, because it
+ends in `run`.
 
 The usual pattern for a change is: call the API, then reload the whole list,
 both inside one `run`. `useUsers`, `useApplications` and `useAds` each do this
@@ -119,8 +130,8 @@ label is capitalised, through maps such as `STATUS_LABELS` and `ROLE_LABELS`.
 
 `src/App.test.tsx` covers the shell over a stubbed `fetch`. `NavBar`,
 `Pagination`, `ToastHost`, `ToastProvider`, `dates` and `paging` have tests
-beside them. `api.ts`, `apiAction.ts` and `toast.ts` have none of their own;
-the view tests exercise them.
+beside them. `api.ts`, `apiAction.ts`, `toast.ts` and `useAddForm.ts` have none
+of their own; the view and form tests exercise them.
 
 ## Related
 

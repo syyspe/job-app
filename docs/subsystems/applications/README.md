@@ -105,6 +105,11 @@ and `useListView` for what is shown. Everything below it takes props.
 - **Entering a date on a draft sets its status to `applied`.**
 - The add panel is hidden rather than removed when closed, so a half-filled
   form survives.
+- **The add form clears only when the application was added.** A failed add
+  keeps the typed text, unless the session expired: then the login form replaces
+  the screen. If only the list reload fails, the form still clears, and the
+  reload's error is the only toast. The hook behind it is `useAddForm`, see
+  [web-core](../web-core/README.md#calling-the-api).
 
 ### Saving an open row
 
@@ -136,7 +141,6 @@ below refused fields. The functions in `applicationEdits.ts` move it on:
 - **`update_application` can still overwrite a change.** It reads the
   application and then sends a `PUT` with all seven fields, so a save that lands
   between the two is undone.
-- **The add form clears even if the request fails.**
 - **Deleting an application or a file asks for no confirmation.**
 - **Edited text over about 1 MB is refused** with a 413: see
   [api-core](../api-core/README.md#a-request-in-mount-order). A `PATCH` carries the old and the
@@ -153,8 +157,8 @@ Server: `server/routes/applications*.test.ts`, `attachments*.test.ts` and
 `markdownEdits.ts` is tested through the routes. Client: a test beside each
 component except `ApplicationFields`, which the form tests cover, and
 `applicationEdits.test.ts` and `sorting.test.ts` in `src/lib/`. The `PATCH` has
-its own file, `applications.changes.test.ts`. End to end: `applications`,
-`archive`, `pagination` and `saveConflicts` in `e2e/`.
+its own file, `applications.changes.test.ts`. End to end: `addForms`,
+`applications`, `archive`, `pagination` and `saveConflicts` in `e2e/`.
 
 ## Modules
 

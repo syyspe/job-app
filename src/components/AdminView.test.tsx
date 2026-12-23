@@ -74,6 +74,53 @@ test('creating a user posts it and reloads the list', async () => {
   )
 })
 
+async function addUser(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByRole('textbox', { name: 'Username' }), 'new-user')
+  await user.type(screen.getByLabelText('Password'), 'new-password')
+  await user.click(screen.getByRole('button', { name: 'Add user' }))
+}
+
+test('a taken username keeps the form filled in', async () => {
+  const user = userEvent.setup()
+  stubFetch((_url, init) =>
+    init?.method === 'POST'
+      ? new Response(JSON.stringify({ error: 'username taken' }), { status: 409 })
+      : new Response(JSON.stringify(users), { status: 200 }),
+  )
+  renderView()
+  await screen.findByText('admin-user')
+
+  await addUser(user)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('username taken')
+  expect(screen.getByRole('textbox', { name: 'Username' })).toHaveValue('new-user')
+  expect(screen.getByLabelText('Password')).toHaveValue('new-password')
+})
+
+test('the add form clears when only the reload fails', async () => {
+  const user = userEvent.setup()
+  let created = false
+  stubFetch((_url, init) => {
+    if (init?.method === 'POST') {
+      created = true
+      return new Response(JSON.stringify({ id: 3, username: 'new-user', role: 'basic' }), {
+        status: 201,
+      })
+    }
+    return created
+      ? new Response(JSON.stringify({ error: 'list failed' }), { status: 500 })
+      : new Response(JSON.stringify(users), { status: 200 })
+  })
+  renderView()
+  await screen.findByText('admin-user')
+
+  await addUser(user)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('list failed')
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Username' })).toHaveValue(''))
+  expect(screen.getByLabelText('Password')).toHaveValue('')
+})
+
 test('deleting a user calls the API and reloads', async () => {
   const user = userEvent.setup()
   let deleted = false

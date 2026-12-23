@@ -31,7 +31,7 @@ import type {
   OpenQuestion,
 } from '../types.ts'
 
-type Change = (call: () => Promise<unknown>, message: string) => Promise<void>
+type Change = (call: () => Promise<unknown>, message: string) => Promise<boolean>
 type Run = ReturnType<typeof useApiAction>
 
 function changeHandlers(change: Change) {
@@ -152,11 +152,15 @@ function useApplications(onUnauthorized: () => void) {
   const { applications, pageSize, reload } = useLoadedApplications(run)
   const questions = useOpenQuestions(run, expandedId, applications)
 
-  async function change(call: () => Promise<unknown>, message: string) {
+  // `done` is set before the reload, so a failed reload still counts as done.
+  async function change(call: () => Promise<unknown>, message: string): Promise<boolean> {
+    let done = false
     await run(async () => {
       await call()
+      done = true
       await reload()
     }, message)
+    return done
   }
 
   async function handleDelete(id: number) {
@@ -220,7 +224,7 @@ function useListView(applications: Application[], pageSize: number | null) {
 }
 
 // Collapsed on every load; hidden rather than unmounted so a draft survives a close.
-function AddPanel({ onAdd }: { onAdd: (input: ApplicationInput) => Promise<void> }) {
+function AddPanel({ onAdd }: { onAdd: (input: ApplicationInput) => Promise<boolean> }) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -252,8 +256,9 @@ export function ApplicationsView({ onUnauthorized }: ApplicationsViewProps) {
   const list = useListView(apps.applications, apps.pageSize)
 
   async function handleAdd(input: ApplicationInput) {
-    await apps.handleAdd(input)
+    const added = await apps.handleAdd(input)
     list.resetPage()
+    return added
   }
 
   function handleToggle(id: number) {
