@@ -28,6 +28,21 @@ stops "no brief" "brief/001-export.md isn't committed on origin/HEAD"
 fixture && cp brief/TEMPLATE.md brief/001-export.md && publish
 stops "unfilled brief" "still has template text:
 slug: <slug>"
+needs() { sed -i "2i needs: [$1]" brief/001-export.md; }
+fixture && needs 002-other && brief 002-other >brief/002-other.md && publish
+stops "unmet need" "001-export is waiting for 002-other"
+fixture && needs 002-typo && publish
+stops "unknown need" "waiting for 002-typo (no such stream)"
+fixture && git checkout -q -b 001-export && needs 002-typo && commit needs && git checkout -q main
+stops "unmet need on the stream's branch" "waiting for 002-typo"
+fixture && needs 002-typo
+for n in {100..299}; do echo x >"brief/$n-a-brief-that-waits-its-turn.md"; done
+publish
+stops "unmet need among many streams" "waiting for 002-typo"
+fixture && needs 002-other && echo plan >plans/002-other.plan.md && publish
+autopilot
+expect "met need: goes on" "$(gate_log)" "the streams it needs are done"
+expect "met need: starts an agent" "$(calls)" 1
 fixture && git checkout -q -b 001-export
 stops "branch in use" "branch 001-export is checked out in $dir/app"
 fixture && git worktree add -q "$work" -b 001-export && echo x >"$work/mine"

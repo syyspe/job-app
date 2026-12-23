@@ -19,6 +19,7 @@ DOCS = {
     "summary": {"type": "string", "description": "For the PR; empty when blocked"},
 }
 FINDINGS = {"type": "array", "items": {"type": "string"}}
+FOUND = {**FINDINGS, "description": "Problems this stream didn't cause; most often empty"}
 SCHEMAS = {
     "autopilot-plan": DONE_OR_BLOCKED,
     "autopilot-build": DONE_OR_BLOCKED,
@@ -26,10 +27,12 @@ SCHEMAS = {
     "autopilot-plan-check": report(
         verdict={"enum": ["PASS", "FAIL"]},
         findings=FINDINGS,
+        found=FOUND,
     ),
     "verifier": report(
         verdict={"enum": ["PASS", "PASS WITH CONCERNS", "FAIL"]},
         findings=FINDINGS,
+        found=FOUND,
     ),
-    "autopilot-review": report(important=FINDINGS, nits=FINDINGS),
+    "autopilot-review": report(important=FINDINGS, nits=FINDINGS, found=FOUND),
 }

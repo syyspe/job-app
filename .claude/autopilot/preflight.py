@@ -1,5 +1,7 @@
 """What has to hold before an agent is started. No agent can fix any of it."""
 
+import subprocess
+
 from build_gates import (
     edited_tests_gate,
     green_tests,
@@ -17,6 +19,7 @@ from ship import pr_problem, push_problem
 
 STAGE = "preflight"
 MARKER = ".claude/.bootstrapped"
+STREAMS = ".claude/skills/sdlc/streams.sh"
 
 
 def preflight(job):
@@ -32,6 +35,7 @@ def preflight(job):
     require(Result("the stream has no PR", pr_problem(job)))
     require(Result("the remote is readable", remote_problem(job.repo)))
     require(Result("the brief is ready", brief_problem(job)))
+    require(Result("the streams it needs are done", needs_problem(job)))
     worktree = open_worktree(job.repo, job.slug)
     require(Result("the worktree is clean", dirt_problem(worktree)))
     require(Result("origin takes the branch", push_problem(worktree, job.slug)))
@@ -85,6 +89,22 @@ def brief_problem(job):
     left = placeholders(brief, template)
     if left:
         return f"{job.brief} still has template text:\n" + "\n".join(left)
+    return ""
+
+
+def needs_problem(job):
+    """What the stream waits for: streams.sh ends its line with it."""
+    done = subprocess.run(
+        ["bash", STREAMS], cwd=job.repo.path, capture_output=True, encoding="utf-8"
+    )
+    if done.returncode:
+        return f"{STREAMS} exited {done.returncode}:\n{done.stderr}"
+    lines = [line.split("\t") for line in done.stdout.splitlines()]
+    last = next((fields[-1] for fields in lines if fields[0] == job.slug), None)
+    if last is None:
+        return f"{STREAMS} doesn't list {job.slug}"
+    if last.startswith("waiting for"):
+        return f"{job.slug} is {last}. Merge that first, or correct `needs:` in {job.brief}"
     return ""
 
 

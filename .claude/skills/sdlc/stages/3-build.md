@@ -22,6 +22,10 @@ page to the plan's Docs section, in the same commit as the code, so Stage
 - If the implementation departs from the plan, update `plans/<slug>.plan.md`
   in the same commit as the code.
 
+If you come across a problem that this stream didn't cause and won't fix, record
+it in `brief/found-<branch>.md`: `SKILL.md` "Problems found along the way".
+Commit it with a step's code. Don't fix it here.
+
 ## Red, green, refactor — one work-order step at a time
 
 Every step that changes behaviour, a bug fix or a feature, names its test

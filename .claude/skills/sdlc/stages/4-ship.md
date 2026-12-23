@@ -2,11 +2,11 @@
 
 A fresh session, opening on a clean tree with the build committed. Run these
 in order, as one continuous sequence — don't stop between them to ask how to
-proceed.
+proceed. Step 6 is the one that may have a question for the user.
 
 **Light path, for low-risk diffs only.** If the diff is docs only (`*.md`,
 comments) or an internal refactor with no behaviour change, run steps 1, 3,
-5 and 6 and skip `verifier` and `/security-review`. Say in the PR body that the
+5, 6 and 7 and skip `verifier` and `/security-review`. Say in the PR body that the
 light path was used and why. A diff that touches a hook, config, a
 dependency or anything executable is not low-risk: it runs every step.
 
@@ -42,14 +42,28 @@ until its parent has merged, then syncs onto the default branch the same way.
    nothing to do. Writing docs is this step's job, not a return to Stage 3.
    The docs commit lands after `/review` has run, so `doc-check` is the check
    on it — don't run `/review` again for it.
-6. **Ship.** `git push -u origin <slug> && gh pr create`. The default branch is
+   **If the stream belongs to a split** (`brief/split-<name>.md`), first
+   record the work this stream found for it, in this PR: a brief with its
+   `needs` and a row in the table, or a `later` row. Then run `streams.sh`.
+   When every other stream in the table is done and it has no `later` row,
+   this is the last one: move what is still true into `docs/`, following the
+   document skill, and delete the file. Otherwise leave it.
+6. **Found problems.** Problems that this branch didn't cause and doesn't fix:
+   those in `brief/found-<branch>.md`, and any that this session, `verifier` or
+   `/review` came across. If there are none, go on without asking. Otherwise
+   ask the user which should become briefs, and write those in this PR, as
+   `SKILL.md` "Problems found along the way" says. Don't run the earlier steps
+   again for it.
+7. **Ship.** `git push -u origin <slug> && gh pr create`. The default branch is
    PR-only and `default-branch-guard.sh` blocks a direct push, even for a
    one-line change.
 
    In the PR body, name anything in the diff that neither `brief/<slug>.md`
    nor the plan asked for, give the proof's lines from step 1 and where its
    page is, and give step 5's report: the docs updated or added, or
-   "doc-check clean".
+   "doc-check clean". Name the briefs from step 6 as well, and say that they
+   are for problems found along the way, not part of this change. If the user
+   left the decision for later, list what the found file has.
 
 The user reviews and merges. If the PR picks up conflicts while it waits,
 because another stream merged first, that's a fresh Ship session: sync, run

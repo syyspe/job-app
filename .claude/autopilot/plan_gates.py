@@ -19,9 +19,13 @@ def stray_work(job):
     """What the agent committed that isn't the plan, or did to the branch."""
     if problem := branch_problem(job):
         return problem
-    others = [path for path in job.worktree.changed_since(job.start) if path != job.plan]
+    allowed = (job.plan, job.found)
+    others = [path for path in job.worktree.changed_since(job.start) if path not in allowed]
     if others:
-        return f"only {job.plan} may change. Undo your changes to:\n" + "\n".join(others)
+        return (
+            f"only {job.plan} may change, and {job.found} for problems found along "
+            "the way. Undo your changes to:\n" + "\n".join(others)
+        )
     return ""
 
 

@@ -18,7 +18,8 @@ differences:
 - Another agent has already checked the tests and the plan's steps, and the
   program runs the tests and lint. Don't repeat that.
 - The plan's Assumptions are decisions the user sees in the PR. A change they
-  explain is not a scope deviation, unless it goes against the brief.
+  explain is not a scope deviation, unless it goes against the brief. Nor is
+  `brief/found-<slug>.md`: it lists problems the stream didn't cause.
 
 When the message also names the `security-review` skill, load it the same way
 and follow it after the review. Subagents are only for what that skill asks
@@ -35,3 +36,8 @@ Change nothing: no edits, no commits, no files left in the worktree.
 - `nits`: the same, for what may be left as it is, within `REVIEW.md`'s cap. A
   bug is never a nit, however rare the input: input a caller controls that
   breaks the `Errors:` contract in `CLAUDE.md` is Important.
+- `found`: one string for each problem you came across that the branch didn't
+  cause and doesn't fix: a bug, a security hole or an inconsistency, with the
+  file and line and what goes wrong. For a security hole, only that the file has
+  one: this goes into the repo. Don't go looking for them. They don't count
+  against the branch. Empty if there are none.

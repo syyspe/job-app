@@ -114,8 +114,46 @@ else
   pass=$((pass + 1))
 fi
 
+# A brief that needs an unmerged stream isn't offered; a split whose streams
+# are all done is named.
+printf -- '---\nneeds: [002-active]\n---\n' >"$repo/brief/004-blocked.md"
+printf '## Streams\n\n| Stream |\n|---|\n| `001-done` |\n' >"$repo/brief/split-big.md"
+commit "a split"
+check 'Not started:
+  003-waiting
+Waiting for another stream:
+  004-blocked — waiting for 002-active
+In progress:'
+check 'brief/split-big.md: every stream of this split is done'
+
+# Only blocked briefs: nothing to offer but a new one.
+git -C "$repo" rm -q brief/003-waiting.md
+commit "003 dropped"
+check 'Not started:
+  none
+Waiting for another stream:
+  004-blocked'
+if [[ "$context" == *'start a not-started brief'* ]]; then
+  fail=$((fail + 1))
+  printf 'FAIL: offered a blocked brief:\n%s\n' "$context"
+else
+  pass=$((pass + 1))
+fi
+
+# Problems a merged branch found are named until someone decides on them.
+if [[ "$context" == *'not decided'* ]]; then
+  fail=$((fail + 1))
+  printf 'FAIL: nothing was found, yet it says so:\n%s\n' "$context"
+else
+  pass=$((pass + 1))
+fi
+echo '- x' >"$repo/brief/found-001-done.md"
+commit "found"
+check 'brief/found-001-done.md: problems found along the way, not decided on yet.'
+
 git -C "$repo" checkout -q -b backlog-ideas
 check 'a backlog branch'
+check '1-split.md'
 
 git -C "$repo" checkout -q -b docs-audit-2026-01-01
 check 'a documentation branch'

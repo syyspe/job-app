@@ -84,7 +84,8 @@ fixture() {
   # The tests' own config, not the project's: a project's setup would run here.
   cp "$HERE/config.json" .claude/autopilot/config.json
   rm -r .claude/autopilot/tests
-  mkdir -p .claude/skills/document
+  mkdir -p .claude/skills/document .claude/skills/sdlc
+  cp "$SOURCE/.claude/skills/sdlc/streams.sh" .claude/skills/sdlc/
   cp "$SOURCE/.claude/skills/document/doc-check.py" .claude/skills/document/
   touch .claude/.bootstrapped
   mkdir brief plans
@@ -113,8 +114,8 @@ agent() {
 
 DONE='{"status": "done", "reason": ""}'
 BLOCKED='{"status": "blocked", "reason": "stop here"}'
-PASS='{"verdict": "PASS", "findings": []}'
-CLEAN='{"important": [], "nits": []}'
+PASS='{"verdict": "PASS", "findings": [], "found": []}'
+CLEAN='{"important": [], "nits": [], "found": []}'
 
 # writes <call> [script]: the agent commits a good plan, then runs the script.
 writes() {
@@ -175,6 +176,9 @@ terminated() {
 alive() { kill -0 "$(cat "$1")" 2>/dev/null && echo alive; }
 
 P=plans/001-export.plan.md
+FOUND=brief/found-001-export.md
+# FINDS: the agent also notes a problem the stream didn't cause.
+FINDS="echo '- old bug' >>$FOUND; git add $FOUND"
 subjects() { git -C "$work" log --reverse --format=%s main..HEAD | paste -sd '|'; }
 patch() { cat .autopilot/runs/001-export/*/set-aside.patch; }
 gate_log() { cat .autopilot/runs/001-export/*/gates.jsonl; }

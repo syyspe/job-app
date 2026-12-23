@@ -5,6 +5,7 @@ from collections import Counter
 import jsonl
 from build_gates import test_command
 from documents import affected_paths, sections, shared_paths
+from found import found_entries
 from proof import GATE
 from repo import DEFAULT
 
@@ -23,6 +24,7 @@ def pr_body(job, docs):
         "Review": job.gates.last("no important findings").output,
         "Proof": job.gates.last(GATE).output,
         "Docs": docs,
+        "Found along the way, not caused by this change": found_entries(job),
         "Gates": f"`{test_command(job)}` passes on {tree.head()[:10]}.\n\n{gate_table(job.gates)}",
         "Cost": f"{cost_table(job.run)}\n\n{earlier_runs(job)}",
     }
@@ -32,7 +34,7 @@ def pr_body(job, docs):
     )
     if not job.sandbox:
         intro += f"\n\n{UNSANDBOXED}"
-    return "\n\n".join([intro, *(f"## {name}\n\n{text}" for name, text in parts.items())])
+    return "\n\n".join([intro, *(f"## {name}\n\n{text}" for name, text in parts.items() if text)])
 
 
 def unplanned(job, plan):
@@ -41,7 +43,7 @@ def unplanned(job, plan):
     changed = tree.changed_since(tree.git("merge-base", DEFAULT, "HEAD"))
     others = [
         path for path in changed
-        if path not in (job.brief, job.plan)
+        if path not in (job.brief, job.plan, job.found)
         and not path.startswith("docs/") and not shared_paths([path], planned)
     ]  # fmt: skip
     return "\n".join(f"- `{path}`" for path in others) or "None"

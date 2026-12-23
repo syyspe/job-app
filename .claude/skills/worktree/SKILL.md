@@ -21,8 +21,9 @@ slug `007-csv-export` goes at `.../my-project-007-csv-export`.
 Get the repo's directory name with `basename "$(git rev-parse
 --show-toplevel)"`, and the slug from what the user's working on (ask if
 it's not obvious). The sdlc skill's `streams.sh` lists the briefs not
-started yet: reuse one of those slugs if it fits; a new one takes the next
-number, per the sdlc skill. Never reuse a slug that's in progress.
+started yet: reuse one of those slugs if it fits and is ready; a new one takes
+the next number, per the sdlc skill. One that is waiting for another stream
+starts only stacked on it (below). Never reuse a slug that's in progress.
 
 A not-started brief is already on the default branch, so base its branch
 there: `git worktree add ../<repo-dir-name>-<slug> -b <slug> origin/HEAD`.

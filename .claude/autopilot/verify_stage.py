@@ -9,6 +9,7 @@ for them again.
 from agents import ask
 from build_gates import matches
 from build_stage import build, clean_up
+from found import found_already, record_found
 from gates import Result, branch_problem
 from progress import Task
 from proof import proof_gate
@@ -50,7 +51,7 @@ def judge(job):
 
 def verify(job, base):
     report = judgement(job, Session(job.run, "verify", "verifier"), (
-        f"Verify this branch against {job.plan}. Its base commit is {base}."
+        f"Verify this branch against {job.plan}. Its base commit is {base}.{found_already(job)}"
     ))  # fmt: skip
     findings = bullets(report["findings"])
     problem = ""
@@ -64,6 +65,7 @@ def review(job, base):
     prompt = (
         f"Review this branch, built from {job.brief} and {job.plan}. Its base "
         f"commit is {base}. Load the `review` skill with the Skill tool and follow it."
+        f"{found_already(job)}"
     )
     exposed = [
         path for path in job.worktree.changed_since(base)
@@ -83,7 +85,8 @@ def review(job, base):
 
 
 def judgement(job, session, prompt, skills=()):
-    """The session's report, once it changed nothing and loaded its skills."""
+    """The session's report, once it changed nothing and loaded its skills.
+    What it found that the stream didn't cause is recorded."""
     reports = [ask(session, prompt)]
 
     def unchanged():
@@ -105,6 +108,7 @@ def judgement(job, session, prompt, skills=()):
 
     gates = [unchanged, loaded] if skills else [unchanged]
     job.gates.retry((session.stage, gates), again, job.config["gate_retries"])
+    record_found(job, session.stage, reports[-1]["found"])
     return reports[-1]
 
 

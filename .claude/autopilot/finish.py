@@ -2,7 +2,13 @@
 
 from shlex import quote
 
+from found import found_entries
 from proof import latest_page
+
+FOUND = """
+   The PR lists problems that this change didn't cause. To pick the ones that become
+   briefs, start claude in the worktree below and ask for it. After the merge, a
+   session on the default branch reminds you."""
 
 
 def next_steps(job, address):
@@ -12,12 +18,13 @@ def next_steps(job, address):
     proof = "."
     if (job.run.dir / "proof.html").exists():
         proof = f", and the proof page:\n   {latest_page(job.repo, job.slug)}"
+    found = FOUND if found_entries(job) else ""
     ready = ", with its dependencies installed" if job.config["setup"] else ""
     cleanup = job.config["cleanup"] and f"   (cd {work} && {job.config['cleanup']})\n"
     return f"""The PR is open, as a draft: {address}
 No person has read this code yet. What's left is yours:
 
-1. Read the PR, its Assumptions first{proof}
+1. Read the PR, its Assumptions first{proof}{found}
 2. Try it. The branch is checked out here{ready}:
    cd {work}
    Build and run it as CLAUDE.md says. Commit and push any fixes from here.

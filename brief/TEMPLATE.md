@@ -1,6 +1,7 @@
 ---
 slug: <slug>
 date: <YYYY-MM-DD>
+needs: []
 ---
 
 # <Short title>
@@ -34,6 +35,9 @@ creep is here, before there's code to argue about.
 Other work in flight that this touches or depends on, by slug, and how. The
 plan checks for overlaps; naming the ones you already know about here is
 cheaper. Delete if none.
+
+A stream that has to merge before this one starts also goes in `needs` at the
+top, by its whole slug: `needs: [007-csv-export]`.
 
 ## Open questions
 
