@@ -51,6 +51,11 @@ Client, types and test data only:
 - `src/components/AdList.test.tsx` — the same
 - `src/components/AdsView.test.tsx` — the same
 
+End-to-end, found in the build:
+
+- `e2e/layout.spec.ts` — measures the list's first row instead of its own, see
+  Assumptions
+
 Documentation written in the build:
 
 - `README.md` — three places, below
@@ -109,6 +114,10 @@ No step changes what the UI shows or does, so none names an e2e test.
 - The history in `docs/ad-inbox-review.md`, and the account of the 046 decision
   in `docs/job-search-agent.md` section 10, stay — they record what was decided
   then. Only statements about what the code does now change.
+- `e2e/layout.spec.ts` failed once in the build, for a reason older than this
+  stream: other specs added three newer applications, which pushed its row to
+  the second page. It now measures whichever row is first, as it only checks
+  where the list sits.
 
 ## Parallel streams
 

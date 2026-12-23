@@ -14,7 +14,11 @@ test('the form and list sit side by side on wide viewports, stacked on narrow on
   const addButton = page.getByRole('button', { name: 'Add application' })
   await addButton.click()
 
-  const row = page.getByRole('button', { name: /Layout Co/ })
+  await expect(page.getByRole('textbox', { name: 'Company' })).toHaveValue('')
+
+  // The specs run in parallel against one database, so other workers' rows can
+  // push this one off the first page. Any row shows where the list is.
+  const row = page.getByRole('listitem').first().getByRole('button')
   await expect(row).toBeVisible()
 
   await page.setViewportSize({ width: 1280, height: 800 })
