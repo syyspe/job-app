@@ -3,7 +3,14 @@ import { expect, test } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_PAGE_SIZE, parseListenHosts, parseLogLevel, parsePageSize, parseTls } from './config.ts'
+import {
+  DEFAULT_PAGE_SIZE,
+  parseListenHosts,
+  parseLogLevel,
+  parsePageSize,
+  parsePort,
+  parseTls,
+} from './config.ts'
 
 test('an unset PAGE_SIZE means the default', () => {
   expect(parsePageSize(undefined)).toBe(DEFAULT_PAGE_SIZE)
@@ -16,6 +23,22 @@ test('a whole number is the page size', () => {
 
 test.each(['0', '-3', 'abc', '2.5', ''])('%o is rejected', (raw) => {
   expect(() => parsePageSize(raw)).toThrow(/PAGE_SIZE/)
+})
+
+test.each([undefined, ''])('PORT %o means 3001', (raw) => {
+  expect(parsePort(raw)).toBe(3001)
+})
+
+test.each([
+  ['0', 0],
+  ['8080', 8080],
+  ['65535', 65535],
+])('PORT %o is the port %i', (raw, port) => {
+  expect(parsePort(raw)).toBe(port)
+})
+
+test.each(['abc', '-1', '80.5', '65536', ' ', '0x10'])('PORT %o is rejected', (raw) => {
+  expect(() => parsePort(raw)).toThrow(`PORT must be a whole number from 0 to 65535 (got "${raw}")`)
 })
 
 test('an unset LOG_LEVEL means info', () => {

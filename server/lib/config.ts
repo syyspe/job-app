@@ -13,6 +13,10 @@ export function parsePageSize(raw: string | undefined): number {
   return size
 }
 
+export function parsePort(_raw: string | undefined): number {
+  return NaN
+}
+
 export function parseLogLevel(raw: string | undefined): LogLevel {
   if (raw === undefined) return 'info'
   const level = LOG_LEVELS.find((name) => name === raw)
