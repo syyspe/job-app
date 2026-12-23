@@ -8,7 +8,7 @@ import { openDatabase } from './db/index.ts'
 import { createApp } from './app.ts'
 import { createRunnerSpawner, REPO_ROOT } from './lib/agentRunner.ts'
 import { closeInterruptedRuns } from './lib/agentRuns.ts'
-import { parseListenHosts, parseLogLevel, parsePageSize, parseTls } from './lib/config.ts'
+import { parseListenHosts, parseLogLevel, parsePageSize, parsePort, parseTls } from './lib/config.ts'
 import { createLogger } from './lib/logger.ts'
 
 const dbPath = process.env.DB_PATH
@@ -27,6 +27,7 @@ function readOrExit<T>(read: () => T): T {
   }
 }
 
+const port = readOrExit(() => parsePort(process.env.PORT))
 const pageSize = readOrExit(() => parsePageSize(process.env.PAGE_SIZE))
 const logLevel = readOrExit(() => parseLogLevel(process.env.LOG_LEVEL))
 const tls = readOrExit(() => parseTls(process.env.TLS_CERT, process.env.TLS_KEY))
@@ -34,7 +35,6 @@ const hosts = readOrExit(() => parseListenHosts(process.env.LISTEN_HOSTS))
 const logger = createLogger(logLevel)
 
 const staticDir = join(import.meta.dirname, '../dist')
-const port = process.env.PORT === undefined ? 3001 : Number(process.env.PORT)
 
 const db = openDatabase(dbPath)
 const interrupted = closeInterruptedRuns(db)

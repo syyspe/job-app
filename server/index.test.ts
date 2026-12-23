@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -89,6 +89,14 @@ test('an invalid PAGE_SIZE exits 2 with its message and no stack', () => {
   expect(result.stderr).toContain('PAGE_SIZE must be a whole number of at least 1')
   expect(result.stderr).not.toContain('    at ')
 })
+
+test('an invalid PORT exits 2 with one line, before the database is opened', () => {
+  const result = run({ ...serverEnv('127.0.0.1'), PORT: 'abc' })
+
+  expect(result.status).toBe(2)
+  expect(result.stderr).toBe('PORT must be a whole number from 0 to 65535 (got "abc")\n')
+  expect(existsSync(join(root, 'app.db'))).toBe(false)
+}, TEST_TIMEOUT_MS)
 
 test('an invalid LOG_LEVEL exits 2 with its message and no stack', () => {
   const result = run({
