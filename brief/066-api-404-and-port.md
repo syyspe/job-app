@@ -22,8 +22,9 @@ Two places in the server's setup break the error rules in `CLAUDE.md`:
 3. Client routes outside `/api` still serve the app.
 4. A `PORT` that isn't a whole number from 0 to 65535 gives one stderr line
    and exit 2, before the database is opened.
-5. An unset `PORT` still means 3001, and 0 still picks a free port, which the
-   tests use.
+5. An unset or empty `PORT` means 3001, as an empty `TLS_CERT` and
+   `LISTEN_HOSTS` count as unset. 0 still picks a free port, which the tests
+   use.
 
 ## Approach
 
@@ -38,12 +39,11 @@ order in `app.ts` matters. A `parsePort` joins the other parsers in
 ## Related streams
 
 - Needs `061-run-ownership` (`server/index.ts`) and `063-json-body-limit`
-  (`server/app.ts`).
+  (`server/app.ts`). Both are merged.
 
 ## Open questions
 
-- An empty `PORT=` currently becomes 0, a random port. Should it count as
-  unset, as an empty `TLS_CERT` and `LISTEN_HOSTS` do?
+None.
 
 ---
 
