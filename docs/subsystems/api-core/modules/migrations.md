@@ -41,7 +41,7 @@ one can't run on startup because it needs a user to give the rows to.
 | `migrateAttachmentUploadedAt` | `attachments.uploaded_at` | `''` |
 | `migrateAttachmentProfileSync` | `attachments.profile_sync` | 0 |
 | `migrateAttachmentEditedFrom` | `attachments.edited_from` | Null: an original |
-| `migrateAdFetch` | `ads`: `prescreen`, `fetch_requested_at` | Null |
+| `migrateAdFetch` | `ads`: `prescreen`, and `fetch_requested_at`, unused since 067 | Null |
 | `migrateAgentRunsDraft` | Rebuilds `agent_runs`: `ad_id`, and `draft` as a kind | Null `ad_id` |
 | `migrateAgentRunsOwner` | `agent_runs.owner` | Null: closed at the next start if still open |
 | `migrateApplicationsToUser`, seed only | Rebuilds `applications` with `user_id` | The seeded user |

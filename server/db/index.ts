@@ -50,6 +50,7 @@ const SCHEMA = `
     body           TEXT,
     evaluation     TEXT,
     prescreen      TEXT,
+    -- Nothing reads or writes this since stream 067.
     fetch_requested_at TEXT,
     application_id INTEGER REFERENCES applications(id) ON DELETE SET NULL,
     duplicate_of   INTEGER REFERENCES ads(id) ON DELETE SET NULL,

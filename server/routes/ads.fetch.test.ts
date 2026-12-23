@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest'
-import { db, ingest, moved, otherCookie, post, readAd, readyAd, transition, withAdsApi } from '../test/adsApi.ts'
-import type { Ad } from '../types.ts'
+import { get, ingest, moved, otherCookie, post, readAd, readyAd, transition, withAdsApi } from '../test/adsApi.ts'
+import type { Ad, AdSummary } from '../types.ts'
 
 withAdsApi()
 
@@ -16,64 +16,20 @@ function prescreen(id: number, body: unknown, sessionCookie?: string): Promise<R
 
 const PROMISING = { verdict: 'promising', reason: 'The title names test automation.' }
 
-describe('fetch request', () => {
-  test('marks a waiting hand-over ad and keeps it waiting', async () => {
-    const ad = await waiting()
+test('the old fetch-request path is a 404', async () => {
+  const ad = await waiting()
 
-    const res = await post(`/ads/${ad.id}/fetch-request`, undefined)
+  expect((await post(`/ads/${ad.id}/fetch-request`, undefined)).status).toBe(404)
+})
 
-    expect(res.status).toBe(200)
-    const result = (await res.json()) as Ad
-    expect(result.state).toBe('awaiting_handover')
-    expect(result.fetchRequestedAt).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
-  })
+test("an ad's answers carry no fetchRequestedAt", async () => {
+  const ingested = await ingest()
+  const listed = (await (await get('/ads')).json()) as AdSummary[]
 
-  test('a repeat keeps the first time', async () => {
-    const ad = await waiting()
-    await post(`/ads/${ad.id}/fetch-request`, undefined)
-    db.prepare(`UPDATE ads SET fetch_requested_at = '2026-01-01 00:00:00' WHERE id = ?`).run(ad.id)
-
-    const res = await post(`/ads/${ad.id}/fetch-request`, undefined)
-
-    expect(((await res.json()) as Ad).fetchRequestedAt).toBe('2026-01-01 00:00:00')
-  })
-
-  test('stores the verdict on a new automatic ad', async () => {
-    const ad = await ingest()
-
-    const res = await prescreen(ad.id, PROMISING)
-
-    expect(res.status).toBe(200)
-    const result = (await res.json()) as Ad
-    expect(result.prescreen).toEqual(PROMISING)
-    expect(result.state).toBe('new')
-  })
-
-  test('from another state is 409', async () => {
-    const ad = await readyAd({ sourceMode: 'handover' })
-
-    const res = await post(`/ads/${ad.id}/fetch-request`, undefined)
-
-    expect(res.status).toBe(409)
-    expect(((await res.json()) as { error: string }).error).toBe('an ad cannot be fetched from ready')
-  })
-
-  test('an automatic ad is 409', async () => {
-    const ad = await ingest()
-    await moved(ad.id, { to: 'awaiting_handover' })
-
-    expect((await post(`/ads/${ad.id}/fetch-request`, undefined)).status).toBe(409)
-  })
-
-  test("another user's ad is 404", async () => {
-    const ad = await waiting()
-
-    expect((await post(`/ads/${ad.id}/fetch-request`, undefined, otherCookie)).status).toBe(404)
-  })
-
-  test('an unknown ad is 404', async () => {
-    expect((await post('/ads/9999/fetch-request', undefined)).status).toBe(404)
-  })
+  expect(ingested).not.toHaveProperty('fetchRequestedAt')
+  expect(await readAd(ingested.id)).not.toHaveProperty('fetchRequestedAt')
+  expect(listed.map((ad) => ad.id)).toEqual([ingested.id])
+  expect(listed[0]).not.toHaveProperty('fetchRequestedAt')
 })
 
 describe('pre-screen', () => {
@@ -160,15 +116,13 @@ describe('fetch failures from awaiting_handover', () => {
 })
 
 describe('what a hand-over ad keeps', () => {
-  test('dismissing keeps the title, company, reason and click', async () => {
+  test('dismissing keeps the title, company and reason', async () => {
     const ad = await waiting()
     await prescreen(ad.id, PROMISING)
-    await post(`/ads/${ad.id}/fetch-request`, undefined)
 
     const result = await moved(ad.id, { to: 'dismissed' })
 
     expect(result.prescreen).toEqual(PROMISING)
-    expect(result.fetchRequestedAt).not.toBeNull()
     expect(result.title).toBe(ad.title)
     expect(result.company).toBe(ad.company)
   })

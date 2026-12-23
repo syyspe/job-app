@@ -111,7 +111,8 @@ took two failed fetches moves to `failed` at its first failed evaluation. Its
 - **Asking for `ready` can answer `duplicate`.** The request succeeds, so read
   the state that comes back.
 - **A retried hand-over ad may be fetched at once.** The retry keeps the
-  pre-screen verdict and `fetch_requested_at`, and the runner reads both.
+  pre-screen verdict, and with `fetch: "automatic"` a promising one is all the
+  runner asks for.
 - **Two sources with the same job** are only matched at `ready`, by title.
 
 What this page says about attempts, retries and dismissed ads was confirmed by

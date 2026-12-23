@@ -75,6 +75,8 @@ No foreign key removes a file. The routes unlink the stored files themselves.
 - `canonical_url` is `url` without tracking parameters or trailing slashes.
   It is used to find duplicates and is never sent to a client.
 - `evaluation` and `prescreen` hold JSON, parsed in `toAdSummary`.
+- `fetch_requested_at` is unused since 067: nothing reads or writes it, and
+  `AdRow` leaves it out, though `SELECT *` returns it.
 - `body` is untrusted text from the internet. It is cleared when the ad
   reaches a state that no longer needs it.
 - When the server marks an ad `duplicate` and leaves `duplicate_of` null, the

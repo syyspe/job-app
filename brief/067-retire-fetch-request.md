@@ -15,7 +15,8 @@ suggest a way to fetch an ad that the user doesn't have.
 ## What done looks like
 
 1. The endpoint is gone, and `fetchRequestedAt` with it from the API's
-   answers, the types and the runner.
+   answers, the types and the runner. With a session, a POST to the old path
+   answers 404. The JSON body for that 404 comes from 066, so don't test it here.
 2. `fetch: "automatic"` works as before.
 3. `fetch: "requested"` is still accepted, as the Duunitori rollback, and
    fetches no ads.
@@ -38,12 +39,16 @@ mark; and bringing the button back, which would reverse 059.
 
 ## Related streams
 
-- Needs `063-json-body-limit`, which changes the same fetch step.
+- Needs `063-json-body-limit`, which changes the same fetch step. It is merged.
+- `066-api-404-and-port` is in flight. Both may edit `README.md` and `docs/`, in
+  different sections: 066 the `PORT` setting and unknown API paths, this one
+  fetching and hand-over. Either can merge first.
 
 ## Open questions
 
-- Do any waiting ads still carry a mark? After this they wait like any other
-  ad. Check the real database before the plan.
+None. The real database was checked on 2026-12-23: nine ads carry a mark, and
+none of them is waiting (seven drafted, one dismissed, one unsuitable). So no
+ad's wait changes.
 
 ---
 

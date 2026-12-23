@@ -19,15 +19,12 @@ function pastDeadline(deadline: string, now: Date): boolean {
   return ISO_DATE.test(deadline) && localDate(now) > deadline
 }
 
-type Waiting = Pick<AdSummary, 'firstSeenAt' | 'deadline' | 'fetchRequestedAt'>
+type Waiting = Pick<AdSummary, 'firstSeenAt' | 'deadline'>
 
 // The wait ends waitDays after first seen, or at the end of the deadline day
-// if that comes sooner. An ad the user asked to fetch waits for its deadline
-// instead, so a click late in the wait isn't dismissed before the run that
-// fetches it; without a deadline it keeps the normal wait.
+// if that comes sooner.
 export function handoverExpired(ad: Waiting, { waitDays, now }: ExpiryOptions): boolean {
   if (pastDeadline(ad.deadline, now)) return true
-  if (ad.fetchRequestedAt !== null && ISO_DATE.test(ad.deadline)) return false
   return now.getTime() >= parseUtc(ad.firstSeenAt) + waitDays * DAY_MS
 }
 

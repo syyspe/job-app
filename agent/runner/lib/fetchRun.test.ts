@@ -6,6 +6,7 @@ import { fakeAd } from '../../test/fakeJobAppAds.ts'
 import type { FakeAd } from '../../test/fakeJobAppAds.ts'
 import { makeTempDir } from '../../test/tempDir.ts'
 import type { TempDir } from '../../test/tempDir.ts'
+import { noFetches } from './fetchOutcome.ts'
 import { runFetch } from './fetchRun.ts'
 import { createJobAppClient } from './jobApp.ts'
 import type { SourceConfig } from './runnerConfig.ts'
@@ -53,7 +54,10 @@ function waiting(id: number, fields: Partial<FakeAd> = {}): FakeAd {
   return fakeAd({ id, source: 'duuni', sourceMode: 'handover', state: 'awaiting_handover', url: `https://duuni.example/${id}`, ...fields })
 }
 
-const clicked = { fetchRequestedAt: '2026-11-23 09:00:00' }
+const automatic = (results: FetchResult[] = []) => ({ ...connector('auto', results), mode: 'automatic' as const })
+const fresh = (id: number, fields: Partial<FakeAd> = {}) =>
+  fakeAd({ id, source: 'auto', sourceMode: 'automatic', state: 'new', url: `https://auto.example/${id}`, ...fields })
+
 const promising = { prescreen: { verdict: 'promising' as const, reason: 'Fits.' } }
 const notPromising = { prescreen: { verdict: 'not_promising' as const, reason: 'No.' } }
 
@@ -69,35 +73,40 @@ function run({ connectors, sources, http }: RunSetup) {
   return runFetch({ jobApp, connectors, sources, state, today: '2026-11-23', httpFor })
 }
 
-test('requested mode fetches only the clicked ads, oldest first', async () => {
-  fake.ads.push(waiting(1, clicked), waiting(2, promising), waiting(3, { ...clicked, ...notPromising }))
+test('requested mode fetches no ads', async () => {
+  fake.ads.push(waiting(1, promising), fresh(2, promising))
 
-  const report = await run({ connectors: [connector('duuni')], sources: { duuni: config('requested') } })
+  const report = await run({
+    connectors: [connector('duuni'), automatic()],
+    sources: { duuni: config('requested'), auto: config('requested') },
+  })
 
-  expect(fetched).toEqual(['https://duuni.example/1', 'https://duuni.example/3'])
-  expect(report.duuni.ready).toBe(2)
-  expect(fake.ads.map((ad) => ad.state)).toEqual(['ready', 'awaiting_handover', 'ready'])
+  expect(fetched).toEqual([])
+  expect(report).toEqual({ duuni: noFetches(), auto: noFetches() })
+  expect(fake.ads.map((ad) => ad.state)).toEqual(['awaiting_handover', 'new'])
 })
 
-test('automatic mode adds the promising ones, never the not-promising ones', async () => {
-  fake.ads.push(waiting(1, promising), waiting(2, notPromising), waiting(3), waiting(4, { ...clicked, ...notPromising }))
+test('automatic mode fetches the promising ads, oldest first, and no others', async () => {
+  fake.ads.push(waiting(1, promising), waiting(2, notPromising), waiting(3), waiting(4, promising))
 
-  await run({ connectors: [connector('duuni')], sources: { duuni: config('automatic') } })
+  const report = await run({ connectors: [connector('duuni')], sources: { duuni: config('automatic') } })
 
   expect(fetched).toEqual(['https://duuni.example/1', 'https://duuni.example/4'])
+  expect(report.duuni.ready).toBe(2)
+  expect(fake.ads.map((ad) => ad.state)).toEqual(['ready', 'awaiting_handover', 'awaiting_handover', 'ready'])
 })
 
 test('ads of other sources and states are left alone', async () => {
-  fake.ads.push(waiting(1, { ...clicked, source: 'other' }), waiting(2, { ...clicked, state: 'ready' }))
+  fake.ads.push(waiting(1, { ...promising, source: 'other' }), waiting(2, { ...promising, state: 'ready' }))
 
-  const report = await run({ connectors: [connector('duuni')], sources: { duuni: config('requested') } })
+  const report = await run({ connectors: [connector('duuni')], sources: { duuni: config('automatic') } })
 
   expect(fetched).toEqual([])
   expect(report.duuni.ready).toBe(0)
 })
 
 test('it stops once the day has ended', async () => {
-  fake.ads.push(waiting(1, clicked), waiting(2, clicked))
+  fake.ads.push(waiting(1, promising), waiting(2, promising))
   const http = { dayEnded: false, get: async () => ({ kind: 'gone' as const }) }
   const blocking = connector('duuni', [{ kind: 'blocked' }])
   const fetchAd = blocking.fetchAd!
@@ -106,7 +115,7 @@ test('it stops once the day has ended', async () => {
     return fetchAd(candidate, polite)
   }
 
-  const report = await run({ connectors: [blocking], sources: { duuni: config('requested') }, http })
+  const report = await run({ connectors: [blocking], sources: { duuni: config('automatic') }, http })
 
   expect(fetched).toEqual(['https://duuni.example/1'])
   expect(report.duuni.blocked).toBe(1)
@@ -115,10 +124,10 @@ test('it stops once the day has ended', async () => {
 })
 
 test('gone fails the ad, and another failure is a same-state attempt', async () => {
-  fake.ads.push(waiting(1, clicked), waiting(2, clicked))
+  fake.ads.push(waiting(1, promising), waiting(2, promising))
 
   const results: FetchResult[] = [{ kind: 'gone' }, { kind: 'failed', category: 'network' }]
-  const report = await run({ connectors: [connector('duuni', results)], sources: { duuni: config('requested') } })
+  const report = await run({ connectors: [connector('duuni', results)], sources: { duuni: config('automatic') } })
 
   expect(report.duuni).toMatchObject({ gone: 1, retrying: 1 })
   expect(fake.transitions).toEqual([
@@ -128,10 +137,10 @@ test('gone fails the ad, and another failure is a same-state attempt', async () 
 })
 
 test('an ad too large to store counts an attempt, and the next one is fetched', async () => {
-  fake.ads.push(waiting(1, clicked), waiting(2, clicked))
+  fake.ads.push(waiting(1, promising), waiting(2, promising))
   fake.textTooLargeFor = 1
 
-  const running = run({ connectors: [connector('duuni')], sources: { duuni: config('requested') } })
+  const running = run({ connectors: [connector('duuni')], sources: { duuni: config('automatic') } })
 
   await expect(running).resolves.toMatchObject({ duuni: { retrying: 1, ready: 1 } })
   expect(fetched).toEqual(['https://duuni.example/1', 'https://duuni.example/2'])
@@ -140,13 +149,13 @@ test('an ad too large to store counts an attempt, and the next one is fetched', 
 })
 
 test('a connector without fetchAd and a disabled one are skipped', async () => {
-  fake.ads.push(waiting(1, clicked), waiting(2, { ...clicked, source: 'off' }))
+  fake.ads.push(waiting(1, promising), waiting(2, { ...promising, source: 'off' }))
   const { fetchAd: _fetchAd, ...pasteOnly } = connector('duuni')
   const disabled = connector('off')
 
   const report = await run({
     connectors: [pasteOnly, disabled],
-    sources: { duuni: config('requested'), off: { ...config('requested'), enabled: false } },
+    sources: { duuni: config('automatic'), off: { ...config('automatic'), enabled: false } },
   })
 
   expect(fetched).toEqual([])
@@ -154,10 +163,6 @@ test('a connector without fetchAd and a disabled one are skipped', async () => {
 })
 
 describe('an automatic source', () => {
-  const automatic = (results: FetchResult[] = []) => ({ ...connector('auto', results), mode: 'automatic' as const })
-  const fresh = (id: number, fields: Partial<FakeAd> = {}) =>
-    fakeAd({ id, source: 'auto', sourceMode: 'automatic', state: 'new', url: `https://auto.example/${id}`, ...fields })
-
   test('fetches its promising new ads, and not the unscreened or not-promising ones', async () => {
     fake.ads.push(fresh(1, promising), fresh(2), fresh(3, notPromising))
 

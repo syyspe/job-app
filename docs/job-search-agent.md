@@ -14,7 +14,7 @@ to change anything here changes this file in the same PR. The feature's goals ar
         ├─ 2. Screen       title rules → title_rejected | awaiting_handover | new,
         │                  then the pre-screen of every source's new ads; not
         │                  promising → dismissed (§9, §10)
-        ├─ 3. Fetch        promising or clicked ads via PoliteHttp → ready
+        ├─ 3. Fetch        promising ads via PoliteHttp → ready
         │                  (a hand-over ad can also be pasted by the user)
         ├─ 4. Evaluate     one Claude API conversation per ad → suitable | unsuitable
         ├─ 5. Draft        `agent:draft` only, never the daily run: one
@@ -262,7 +262,7 @@ ships only a synthetic `draft.example.md`. Both CV templates go to the step
 whole. The person's work-history notes are exported into a corpus folder
 labelled `facts`, where the step finds them through `search_profile`.
 
-The `sources` key `038-alert-sources` owns, read only by `agent:collect`.
+The `sources` key `038-alert-sources` owns, read by `agent:collect` and `agent:run`.
 Connector ids are `academicwork`, `valtiolle`, `nordea` (automatic) and
 `duunitori` (hand-over). A source missing from the key is disabled:
 
@@ -275,11 +275,12 @@ Connector ids are `academicwork`, `valtiolle`, `nordea` (automatic) and
 ```
 
 `dailyOpenCap` is an integer of at least 1 and `minDelayMs` at least 1000.
-`fetch` is `"requested"` (the default) or `"automatic"`, and is read only for a
-hand-over connector with a `fetchAd`, which today means Duunitori (section 10):
+`fetch` is `"automatic"` (the default), which fetches every ad the pre-screen
+calls promising, or `"requested"`, which fetches nothing. It is read for every
+source with a `fetchAd`, and exists as Duunitori's rollback (section 10):
 
 ```json
-{ "sources": { "duunitori": { "enabled": true, "termsCheckedOn": "YYYY-MM-DD", "fetch": "requested" } } }
+{ "sources": { "duunitori": { "enabled": true, "termsCheckedOn": "YYYY-MM-DD", "fetch": "automatic" } } }
 ```
 
 The key `046-duunitori-terms-decision` owns, read only by `agent:run`, with its
@@ -351,7 +352,7 @@ New table `ads`, scoped by `user_id` like `applications`:
 | `body` | Nullable ad text |
 | `evaluation` | Nullable JSON: `verdict`, `fitSummary`, `reasons` |
 | `prescreen` | Nullable JSON: `verdict` (`promising` or `not_promising`), `reason` (1–300 characters) |
-| `fetch_requested_at` | Nullable UTC time of the user's first Fetch click; never cleared |
+| `fetch_requested_at` | Unused since 067: nothing reads or writes it. Older rows may hold the time of a Fetch click |
 | `application_id` | Nullable, `ON DELETE SET NULL`, so deleting a draft does not recreate it |
 | `duplicate_of` | Nullable ad id |
 | `attempts`, `last_error` | Retry bookkeeping; `last_error` is a fixed category, never ad text |
@@ -440,12 +441,9 @@ counts as a failed attempt with the category `too_large`.
 
 An ad waits in `awaiting_handover` for `handoverWaitDays` days after
 `first_seen_at`, 7 by default. If the ad has a deadline that falls sooner, it
-waits only until the end of that day. An ad with `fetch_requested_at` ignores
-`handoverWaitDays` and waits until the end of its deadline day, so a click on
-the last day isn't dismissed before the run that fetches it; one without a
-deadline keeps the normal wait. The runner then
-moves it to `dismissed`. The same step dismisses hand-over ads in `ready` or
-`suitable` whose deadline has passed, which clears their text.
+waits only until the end of that day. The runner then moves it to `dismissed`.
+The same step dismisses hand-over ads in `ready` or `suitable` whose deadline
+has passed, which clears their text.
 
 Only the ad text (`body`) is cleared, by the rules above: on entering a
 body-clearing state, and by the deadline dismissal. `title`, `company` and
@@ -486,7 +484,6 @@ All routes sit behind `requireSession` and follow the existing error contract.
 | `POST /api/ads` | Idempotent ingest: 201 new, 200 existing |
 | `POST /api/ads/:id/transition` | `{to, body?, evaluation?, error?}`; 409 if not allowed |
 | `POST /api/ads/:id/handover` | `{text, url?, title?, company?}`; moves the ad to `ready` |
-| `POST /api/ads/:id/fetch-request` | No body; sets `fetch_requested_at` once (a repeat keeps the first time). 409 unless the ad is a hand-over ad in `awaiting_handover` |
 | `POST /api/ads/:id/prescreen` | `{verdict, reason}`; 400 for a bad verdict or a reason outside 1–300 characters, 409 unless the ad is `new` or `awaiting_handover` |
 | `POST /api/ads/:id/draft` | Atomic draft creation, see below |
 | `POST /api/ads/reported` | `{ids}`; sets `reported_at` after the email is accepted |
@@ -552,9 +549,8 @@ interface SourceConnector {
   untrusted, so a candidate with any other host is dropped without a request.
 - Any connector may have a `fetchAd` and `fetchHosts`. Its ads are fetched
   by the daily run after the pre-screen: with `fetch: "automatic"` (the
-  default) the ones it calls promising, and a hand-over ad also on the user's
-  Fetch click (section 10). Duunitori is `handover` and the only such
-  connector.
+  default) the ones it calls promising, with `"requested"` none (section 10).
+  Duunitori is the only `handover` connector.
 - `PoliteHttp.get(url)` answers `{ kind: 'page', html }` for a 2xx. 401, 403,
   429 and 503 are `blocked`, which ends the source's day: every later `get`
   that day answers `blocked` with no request. 404 and 410 are `gone`, any
@@ -729,10 +725,9 @@ in order:
    verdict kept. If that dismissal fails the step fails; the ad keeps its
    verdict where it was, is neither screened nor fetched again, and expiry
    dismisses a hand-over ad later;
-6. the fetch: for each source with a `fetchAd`, its promising ads (with
-   `fetch: "automatic"`) and its clicked hand-over ads. It sits inside the
-   model steps so that text is fetched only in a run that can evaluate it the
-   same day;
+6. the fetch: for each source with a `fetchAd` and `fetch: "automatic"`, its
+   promising ads. It sits inside the model steps so that text is fetched only
+   in a run that can evaluate it the same day;
 7. evaluation, reusing the health result, then the spend check. Nothing is
    drafted: a kept (`suitable`) ad waits for the user;
 8. gathering the news: the unreported `failed` ads and the recorded source
@@ -769,6 +764,10 @@ user chose option (a) of [`ad-inbox-review.md`](ad-inbox-review.md) §3, a
 Fetch click per ad, with a config switch to (b), automatic fetching, to flip
 once the pre-screen below proves good enough. The reasoning is the user's,
 from [brief 046](../brief/046-duunitori-terms-decision.md).
+
+The switch has since been flipped (057) and the per-ad click retired: 059
+removed the inbox's Fetch button, and 067 the endpoint and the runner's
+handling of its mark. The reasoning below is kept as it was decided.
 
 **The terms, read 2026-11-23** at
 <https://duunitori.fi/compliance/kayttoehdot>, still "Päivitetty 13.
@@ -817,13 +816,13 @@ and the agent's pre-screen of each ad.
   and a not-promising ad is dismissed at once; the summary lists it with its
   job-site link, so a wrong call can still be checked by hand. A failed step
   stores nothing and the ad is tried again next run.
-- A Fetch click (`POST /api/ads/:id/fetch-request`) only marks the ad. The
-  next daily run fetches the alert's own ad URL through `PoliteHttp`, with the
-  source's `dailyOpenCap`, `minDelayMs` and stop on the first block, and
-  evaluates it in the same run. The paste stays available.
-- With `sources.duunitori.fetch: "automatic"`, the run also fetches the ads
-  the pre-screen calls promising. Since 057 `"automatic"` is the default and
-  the user's config sets it for Duunitori: the pre-screen had proven itself.
+- With `sources.duunitori.fetch: "automatic"`, the daily run fetches the ads
+  the pre-screen calls promising: the alert's own ad URL, through
+  `PoliteHttp`, with the source's `dailyOpenCap`, `minDelayMs` and stop on the
+  first block. It evaluates them in the same run. The user can still hand an
+  ad's text over through MCP's `handover_ad`. Since 057 `"automatic"` is the
+  default and the user's config sets it for Duunitori: the pre-screen had
+  proven itself.
 - A set-aside ad's inbox row says the pre-screen dropped it, with the
   verdict's reason (059).
 
@@ -836,7 +835,6 @@ deadline has passed. So no Duunitori text outlives its deadline unless it
 became an application, whose saved ad is the user's own record.
 
 **Rollback.** `sources.duunitori.fetch: "requested"` stops automatic
-fetching; the pre-screen and its set-aside listing still run, and only
-requested ads are fetched. Since 059 the inbox has no Fetch or Hand over
-button, so under the rollback the user hands an ad over through MCP's
+fetching; the pre-screen and its set-aside listing still run, and no ads are
+fetched. Since 059 the inbox has no Fetch or Hand over button, so under the rollback the user hands an ad over through MCP's
 `handover_ad`. Disabling the source stops all of it.

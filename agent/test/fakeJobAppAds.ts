@@ -25,7 +25,6 @@ export interface FakeAd {
   body: string | null
   applicationId: number | null
   prescreen: { verdict: 'promising' | 'not_promising'; reason: string } | null
-  fetchRequestedAt: string | null
   firstSeenAt: string
   reportedAt: string | null
 }
@@ -63,7 +62,6 @@ export function fakeAd(fields: Partial<FakeAd> & { id: number }): FakeAd {
     body: null,
     applicationId: null,
     prescreen: null,
-    fetchRequestedAt: null,
     reportedAt: null,
     firstSeenAt: `2026-11-${String(fields.id).padStart(2, '0')} 08:00:00`,
     ...fields,

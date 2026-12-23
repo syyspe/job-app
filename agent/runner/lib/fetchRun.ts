@@ -20,9 +20,7 @@ export type FetchReport = Record<string, FetchCounts>
 
 type FetchingConnector = SourceConnector & Required<Pick<SourceConnector, 'fetchAd'>>
 
-// The user's click always counts; the switch adds what the pre-screen liked.
 function wanted(ad: AdSummary, { fetch }: SourceConfig): boolean {
-  if (ad.fetchRequestedAt !== null) return true
   return fetch === 'automatic' && ad.prescreen?.verdict === 'promising'
 }
 

@@ -207,25 +207,6 @@ export function handOverAd(db: Database.Database, ad: AdRow, handover: AdHandove
   return enterReady(db, updated, handover.text)
 }
 
-function requireWaiting(ad: AdRow, action: string): void {
-  if (ad.state !== 'awaiting_handover') {
-    throw new HttpError(409, `an ad cannot be ${action} from ${ad.state}`)
-  }
-}
-
-// A repeat keeps the first click's time: it is the record the pre-screen
-// verdict is compared against.
-export function requestFetch(db: Database.Database, ad: AdRow): AdRow {
-  requireWaiting(ad, 'fetched')
-  if (ad.source_mode !== 'handover') throw new HttpError(409, 'only a hand-over ad can be fetched')
-  db.prepare(
-    `UPDATE ads SET fetch_requested_at = COALESCE(fetch_requested_at, datetime('now')),
-            updated_at = datetime('now')
-      WHERE id = ?`,
-  ).run(ad.id)
-  return readAd(db, ad.id)
-}
-
 export function setPrescreen(db: Database.Database, ad: AdRow, prescreen: AdPrescreen): AdRow {
   if (ad.state !== 'new' && ad.state !== 'awaiting_handover') {
     throw new HttpError(409, `an ad cannot be pre-screened from ${ad.state}`)

@@ -64,8 +64,8 @@ const sourceSchema = z.object({
   termsCheckedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD').optional(),
   dailyOpenCap: z.int().min(1).default(20),
   minDelayMs: z.int().min(1000).default(15000),
-  // Read only for a connector with a fetchAd: fetch on the user's click
-  // alone, or also every ad the pre-screen calls promising.
+  // Read only for a connector with a fetchAd: "automatic" fetches every ad
+  // the pre-screen calls promising, "requested" fetches nothing.
   fetch: z.enum(['requested', 'automatic']).default('automatic'),
 })
 

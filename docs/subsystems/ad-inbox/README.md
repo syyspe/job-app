@@ -37,7 +37,6 @@ fetching and judging ads is the runner's work: see
 | `POST /ads/:id/prescreen` | Runner | Stores the pre-screen verdict, without a move |
 | `POST /ads/:id/draft` | Runner | Creates the draft application from three files |
 | `POST /ads/reported` | Runner | Marks ads as covered by a summary email |
-| `POST /ads/:id/fetch-request` | Nobody now | Sets `fetch_requested_at`, which the runner still reads |
 | `GET`, `POST /agent/runs` | UI | Lists or starts runs; needs agent access |
 
 ## How an ad moves

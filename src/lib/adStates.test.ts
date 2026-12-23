@@ -16,7 +16,6 @@ function sampleAd(overrides: Partial<AdSummary> = {}): AdSummary {
     state: 'new',
     evaluation: null,
     prescreen: null,
-    fetchRequestedAt: null,
     applicationId: null,
     duplicateOf: null,
     attempts: 0,
