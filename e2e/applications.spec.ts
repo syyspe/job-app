@@ -10,10 +10,13 @@ test('add, edit, attach a file, and delete an application', async ({
   await page.getByRole('textbox', { name: 'Company' }).fill('Acme')
   await page.getByRole('textbox', { name: 'Role' }).fill('Engineer')
   await page.getByLabel('Date applied', { exact: true }).fill('2026-01-15')
+  await page.getByLabel('Deadline', { exact: true }).fill('2100-01-01')
   await page.getByRole('button', { name: 'Add application' }).click()
 
   await expect(page.getByRole('textbox', { name: 'Company' })).toHaveValue('')
 
+  // Latest first, so this row stays on page 1 whatever the other specs add.
+  await page.getByLabel('Sort by').selectOption({ label: 'Deadline' })
   const row = page.getByRole('button', { name: /Acme/ })
   await expect(row).toBeVisible()
   await row.click()

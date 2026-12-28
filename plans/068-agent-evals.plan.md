@@ -334,6 +334,10 @@ No step changes the UI, so none names an e2e test.
 - **`agent/test/evalDemo.ts` is added for the Proof section** — the commands need
   three fake services and a temp `HOME`, which is too much for a one-line
   command.
+- **`e2e/applications.spec.ts` is changed, though no step touches the UI** — it
+  failed once in the build's test gate. The specs share one user's list, three
+  rows a page, so rows added by parallel specs could push its row to page 2. It
+  now sorts by a late deadline, as `saveConflicts.spec.ts` does.
 
 ## Tests
 
