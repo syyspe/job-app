@@ -126,7 +126,8 @@ Both configs create a fresh temp database, seed it with the user in
   `archive.spec.ts` and `saveConflicts.spec.ts` give their row a late deadline
   and sort by it to keep it there. Those three rows fill page 1, so a fourth
   spec needs another way.
-- `e2e/login.ts` has `logIn` and `logInAs`.
+- `e2e/login.ts` has `logIn` and `logInAs`, which open the app first, and
+  `submitLogin` for a login form that is already on the page.
 - **Runs are stubs.** `AGENT_RUNNER_ROOT` points at `e2e/fixtures/runner/`,
   which has `run.ts` and `collect.ts` but no `draft.ts`. A spec that starts a
   draft run needs that stub added.

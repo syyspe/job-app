@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { UserEvent } from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { ToastProvider } from './components/ToastProvider'
@@ -25,23 +26,32 @@ const sampleApplications: Application[] = [
   },
 ]
 
-function stubFetch(meStatus: number, me: User = sampleUser) {
+type Answer = () => Response | Promise<Response>
+
+const unauthorized = () =>
+  new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 })
+
+/** `overrides` answers a path in place of the usual response. */
+function stubFetch(
+  meStatus: number,
+  me: User = sampleUser,
+  overrides: Record<string, Answer> = {},
+) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.toString()
+      if (overrides[url]) return overrides[url]()
       if (url.endsWith('/api/me')) {
         return meStatus === 200
           ? new Response(JSON.stringify(me), { status: 200 })
-          : new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 })
+          : unauthorized()
       }
       if (url.endsWith('/api/users')) {
         return new Response(JSON.stringify([me]), { status: 200 })
       }
       if (url.endsWith('/api/login')) {
-        return new Response(JSON.stringify({ error: 'unauthorized' }), {
-          status: 401,
-        })
+        return unauthorized()
       }
       if (url.endsWith('/api/config')) {
         return new Response(JSON.stringify({ pageSize: 7 }), { status: 200 })
@@ -63,6 +73,24 @@ function renderApp() {
       <App />
     </ToastProvider>,
   )
+}
+
+/** A response that arrives when the test resolves it. */
+function heldResponse() {
+  let resolve!: (response: Response) => void
+  const promise = new Promise<Response>((settle) => {
+    resolve = settle
+  })
+  return { promise, resolve }
+}
+
+async function submitLogin(user: UserEvent, password: string) {
+  await user.type(
+    await screen.findByRole('textbox', { name: 'Username' }),
+    'testuser',
+  )
+  await user.type(screen.getByLabelText('Password'), password)
+  await user.click(screen.getByRole('button', { name: 'Log in' }))
 }
 
 afterEach(() => {
@@ -90,12 +118,7 @@ test('a failed login shows an error toast', async () => {
   stubFetch(401)
   renderApp()
 
-  await user.type(
-    await screen.findByRole('textbox', { name: 'Username' }),
-    'testuser',
-  )
-  await user.type(screen.getByLabelText('Password'), 'wrong')
-  await user.click(screen.getByRole('button', { name: 'Log in' }))
+  await submitLogin(user, 'wrong')
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Invalid username or password',
@@ -148,4 +171,66 @@ test('a basic user gets the applications view and no admin control', async () =>
 
   expect(await screen.findByRole('button', { name: /Acme/ })).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Admin' })).not.toBeInTheDocument()
+})
+
+test('an expired session shows the message and the login form', async () => {
+  stubFetch(200, sampleUser, { '/api/applications': unauthorized })
+  renderApp()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Your session expired — please log in again',
+  )
+  expect(screen.getByRole('button', { name: 'Log in' })).toBeVisible()
+})
+
+test('a 401 after logging out shows no expired message', async () => {
+  const user = userEvent.setup()
+  const list = heldResponse()
+  stubFetch(200, sampleUser, { '/api/applications': () => list.promise })
+  renderApp()
+
+  await user.click(await screen.findByRole('button', { name: 'Log out' }))
+  await screen.findByText('Logged out')
+  await act(async () => list.resolve(unauthorized()))
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a 401 from before a logout keeps the next login', async () => {
+  const user = userEvent.setup()
+  const firstList = heldResponse()
+  const listAnswers = vi
+    .fn<Answer>(() => new Response(JSON.stringify(sampleApplications), { status: 200 }))
+    .mockReturnValueOnce(firstList.promise)
+  stubFetch(200, sampleUser, {
+    '/api/applications': listAnswers,
+    '/api/login': () => new Response(JSON.stringify(sampleUser), { status: 200 }),
+  })
+  renderApp()
+
+  await user.click(await screen.findByRole('button', { name: 'Log out' }))
+  await submitLogin(user, 'right')
+  await screen.findByRole('button', { name: /Acme/ })
+  await act(async () => firstList.resolve(unauthorized()))
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible()
+})
+
+test('a session that expires after a failed logout still shows the message', async () => {
+  const user = userEvent.setup()
+  stubFetch(200, basicUser, {
+    '/api/logout': () => Promise.reject(new TypeError('Failed to fetch')),
+    '/api/ads': unauthorized,
+  })
+  renderApp()
+
+  await user.click(await screen.findByRole('button', { name: 'Log out' }))
+  expect(await screen.findByText('Could not log out — please try again')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Ad inbox' }))
+
+  expect(
+    await screen.findByText('Your session expired — please log in again'),
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Log in' })).toBeVisible()
 })

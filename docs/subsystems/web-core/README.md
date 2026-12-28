@@ -36,8 +36,11 @@ back to the first screen.
    app loads, so it still works after logging in.
 3. `NavBar` offers the views other than the current one. Admin shows only to
    admins, but the check that counts is the server's.
-4. A view that gets a 401 calls `onUnauthorized`, which clears the user and
-   brings the login form back.
+4. A view that gets a 401 calls `onUnauthorized`. If the session it was made
+   for is still the live one, `App` says that the session expired, clears the
+   user and brings the login form back. A late 401 from before a logout is
+   ignored, also after a new login: `useSession` in `@file src/App.tsx` compares
+   user objects, and each login has its own.
 
 ## Calling the API
 
@@ -48,8 +51,8 @@ Components never call `fetch`. A view's data hook goes through two layers:
   server's message. Any third type means there was no usable answer.
 - **`useApiAction(onUnauthorized)`** in `@file src/lib/apiAction.ts` returns
   `run(task, successMessage?)`. It shows the success toast, or the error's
-  message as an error toast. On `UnauthorizedError` it says the session expired
-  and calls `onUnauthorized`.
+  message as an error toast. On `UnauthorizedError` it only calls
+  `onUnauthorized`; the message is `App`'s.
 
 `run` catches everything and resolves either way. A caller that needs to know
 whether the task worked records it inside the task, as `onSaveAttachmentText`
@@ -119,8 +122,9 @@ label is capitalised, through maps such as `STATUS_LABELS` and `ROLE_LABELS`.
 
 - **Any login failure reads "Invalid username or password"**, including a
   server that is down.
-- **`logout` ignores the server's answer.** The UI shows the login form even if
-  the session wasn't deleted.
+- **`logout` ignores an error status from the server.** The UI shows the login
+  form even if the session wasn't deleted. With no answer at all, the user stays
+  logged in and gets an error toast.
 - **The logged-in user is loaded once.** An admin who changes their own agent
   access sees the effect on the inbox only after a reload.
 - **The page size is unknown at first.** `paginate` puts everything on one page
