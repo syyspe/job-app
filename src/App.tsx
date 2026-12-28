@@ -64,7 +64,13 @@ function useSession(onLoggedOut: () => void) {
   async function handleLogout() {
     // Before the request: the server ends the session before its answer arrives.
     liveUser.current = null
-    await logout()
+    try {
+      await logout()
+    } catch {
+      liveUser.current = user
+      showError('Could not log out — please try again')
+      return
+    }
     setUser(null)
     onLoggedOut()
     showSuccess('Logged out')

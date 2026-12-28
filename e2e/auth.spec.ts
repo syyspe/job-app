@@ -112,5 +112,6 @@ test("a logout that can't reach the server says so", async ({ page }, testInfo) 
   await expect(page.getByText('Could not log out — please try again')).toBeVisible()
   await attachShot(page, testInfo, 'failed-logout')
 
-  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
+  // Exact: the toast's button, "Dismiss: Could not log out …", matches too.
+  await expect(page.getByRole('button', { name: 'Log out', exact: true })).toBeVisible()
 })
