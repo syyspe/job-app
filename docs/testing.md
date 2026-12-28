@@ -122,8 +122,10 @@ Both configs create a fresh temp database, seed it with the user in
   listening there gets tested instead of this branch.
 - **Specs share one database and can run in parallel.** Create rows with
   unique names, and don't assert totals. The specs share one user's list, so a
-  row can move off page 1 while others add theirs: `applications.spec.ts` sorts
-  by a late deadline to keep its own there.
+  row can move off page 1 while others add theirs. `applications.spec.ts`,
+  `archive.spec.ts` and `saveConflicts.spec.ts` give their row a late deadline
+  and sort by it to keep it there. Those three rows fill page 1, so a fourth
+  spec needs another way.
 - `e2e/login.ts` has `logIn` and `logInAs`.
 - **Runs are stubs.** `AGENT_RUNNER_ROOT` points at `e2e/fixtures/runner/`,
   which has `run.ts` and `collect.ts` but no `draft.ts`. A spec that starts a
