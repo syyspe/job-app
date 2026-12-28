@@ -79,6 +79,10 @@ export interface LoadedCases {
   cases: EvalCase[]
 }
 
+export function loadCases(path: string): LoadedCases {
+  return { path, cases: parseConfigFile(path, casesFileSchema).cases }
+}
+
 const LABELS: unknown[] = ['keep', 'reject', 'skip']
 
 function labelProblem({ labels }: EvalCase): string | undefined {
