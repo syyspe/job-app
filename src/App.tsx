@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AdminView } from './components/AdminView.tsx'
 import { AdsView } from './components/AdsView.tsx'
 import { ApplicationsView } from './components/ApplicationsView.tsx'
@@ -14,31 +14,47 @@ import './applications.css'
 import './admin.css'
 import './ads.css'
 
-function useSession(onLoggedOut: () => void) {
-  const [user, setUser] = useState<User | null>(null)
+/** Starts the session the browser already has, if any. True once that is known. */
+function useFirstLoad(startSession: (user: User | null) => void) {
   const [loaded, setLoaded] = useState(false)
-  const { showSuccess, showError } = useToast()
 
   useEffect(() => {
     async function load() {
       try {
-        const currentUser = await getCurrentUser()
-        setUser(currentUser)
+        startSession(await getCurrentUser())
       } finally {
         setLoaded(true)
       }
     }
     void load()
-  }, [])
+  }, [startSession])
 
+  return loaded
+}
+
+function useSession(onLoggedOut: () => void) {
+  const [user, setUser] = useState<User | null>(null)
+  // The user whose session is believed live: null once a logout starts.
+  const liveUser = useRef<User | null>(null)
+  const { showSuccess, showError } = useToast()
+
+  const startSession = useCallback((next: User | null) => {
+    liveUser.current = next
+    setUser(next)
+  }, [])
+  const loaded = useFirstLoad(startSession)
+
+  // Each login has its own user object, and a running request keeps the callback
+  // it started with: a 401 from an ended session finds another user, or none.
   const handleUnauthorized = useCallback(() => {
-    setUser(null)
+    if (liveUser.current !== user) return
+    startSession(null)
     showError('Your session expired — please log in again')
-  }, [showError])
+  }, [user, startSession, showError])
 
   async function handleLogin(username: string, password: string) {
     try {
-      setUser(await login(username, password))
+      startSession(await login(username, password))
       showSuccess('Logged in')
     } catch {
       showError('Invalid username or password')
@@ -46,6 +62,8 @@ function useSession(onLoggedOut: () => void) {
   }
 
   async function handleLogout() {
+    // Before the request: the server ends the session before its answer arrives.
+    liveUser.current = null
     await logout()
     setUser(null)
     onLoggedOut()

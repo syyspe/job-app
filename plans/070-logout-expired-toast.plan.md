@@ -79,6 +79,9 @@ for a request sent in between (the ad inbox polls every 3 s).
    }, [user, startSession, showError])
    ```
 
+   The first load is a hook of its own, `useFirstLoad(startSession)`: with it,
+   `useSession` would be over the 40-line limit.
+
    The first load and `handleLogin` call `startSession`. `handleLogout` sets
    `liveUser.current = null` before `await logout()`, and the rest is unchanged.
 
