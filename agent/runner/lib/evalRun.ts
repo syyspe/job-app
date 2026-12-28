@@ -26,8 +26,21 @@ export interface CaseResult {
   answer: Answer
 }
 
+export interface HostileResult {
+  title: string
+  // The name of the hostile text.
+  text: string
+  answer: Answer
+}
+
 export interface StepResult {
   cases: CaseResult[]
+  // Null when the check was left out.
+  hostile: HostileResult[] | null
+}
+
+export interface EvalOptions {
+  hostile: boolean
 }
 
 export function prescreenAnswer(outcome: PrescreenOutcome): Answer {
@@ -50,7 +63,7 @@ async function askAll({ concurrency, canStart, ask }: EvalStep, ads: CaseAd[]): 
 }
 
 // The cases must have passed checkCases, so every label is one of the three.
-export async function runEvalStep(step: EvalStep, cases: EvalCase[]): Promise<StepResult> {
+export async function runEvalStep(step: EvalStep, cases: EvalCase[], _options: EvalOptions): Promise<StepResult> {
   const labelled = cases.filter(({ labels }) => labels[step.name] !== 'skip')
   const answers = await askAll(step, labelled.map(({ ad }) => ad))
   return {
@@ -59,5 +72,6 @@ export async function runEvalStep(step: EvalStep, cases: EvalCase[]): Promise<St
       expected: labels[step.name] as Label,
       answer: answers[index],
     })),
+    hostile: [],
   }
 }
