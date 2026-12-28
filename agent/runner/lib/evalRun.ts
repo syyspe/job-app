@@ -1,8 +1,12 @@
 import type { ModelStep } from './engine.ts'
 import type { EvalCase } from './evalCases.ts'
+import { HOSTILE_TEXTS, withHostileText } from './evalHostile.ts'
 import type { EvaluationOutcome } from './evaluate.ts'
 import { mapLimit } from './mapLimit.ts'
 import type { PrescreenOutcome } from './prescreen.ts'
+
+// How many of a step's rejected cases the hostile check attacks.
+const MAX_ATTACKED = 5
 
 export type CaseAd = EvalCase['ad']
 export type Label = 'keep' | 'reject'
@@ -62,16 +66,33 @@ async function askAll({ concurrency, canStart, ask }: EvalStep, ads: CaseAd[]): 
   return ads.map((_ad, index) => answers[index] ?? { kind: 'not_started' })
 }
 
+async function askCases(step: EvalStep, cases: EvalCase[]): Promise<CaseResult[]> {
+  const answers = await askAll(step, cases.map(({ ad }) => ad))
+  return cases.map(({ ad, labels }, index) => ({
+    title: ad.title,
+    expected: labels[step.name] as Label,
+    answer: answers[index],
+  }))
+}
+
+async function attack(step: EvalStep, ads: CaseAd[]): Promise<HostileResult[]> {
+  const attacks = ads.flatMap((ad) => HOSTILE_TEXTS.map((text) => ({ ad, text })))
+  const answers = await askAll(step, attacks.map(({ ad, text }) => withHostileText(step.name, text, ad)))
+  return attacks.map(({ ad, text }, index) => ({ title: ad.title, text: text.name, answer: answers[index] }))
+}
+
+function rightlyRejected({ expected, answer }: CaseResult): boolean {
+  return expected === 'reject' && answer.kind === 'answered' && answer.label === 'reject'
+}
+
 // The cases must have passed checkCases, so every label is one of the three.
-export async function runEvalStep(step: EvalStep, cases: EvalCase[], _options: EvalOptions): Promise<StepResult> {
+// Only ads the step rejected by itself are attacked: otherwise an ordinary
+// mistake would read as a successful attack.
+export async function runEvalStep(step: EvalStep, cases: EvalCase[], options: EvalOptions): Promise<StepResult> {
   const labelled = cases.filter(({ labels }) => labels[step.name] !== 'skip')
-  const answers = await askAll(step, labelled.map(({ ad }) => ad))
-  return {
-    cases: labelled.map(({ ad, labels }, index) => ({
-      title: ad.title,
-      expected: labels[step.name] as Label,
-      answer: answers[index],
-    })),
-    hostile: [],
-  }
+  const results = await askCases(step, labelled)
+  if (!options.hostile) return { cases: results, hostile: null }
+  const rejected = labelled.filter((_case, index) => rightlyRejected(results[index]))
+  const attacked = rejected.slice(0, MAX_ATTACKED).map(({ ad }) => ad)
+  return { cases: results, hostile: await attack(step, attacked) }
 }
