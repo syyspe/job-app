@@ -338,6 +338,11 @@ No step changes the UI, so none names an e2e test.
   failed once in the build's test gate. The specs share one user's list, three
   rows a page, so rows added by parallel specs could push its row to page 2. It
   now sorts by a late deadline, as `saveConflicts.spec.ts` does.
+- **`e2e/auth.spec.ts` is changed for the same kind of reason** — it failed once
+  in that gate, as its `Log in` locator also matched a toast's "please log in
+  again". The locator is now exact. The toast itself is wrong after a logout:
+  that is an older bug in the app, left alone here and written down in
+  `brief/found-068-agent-evals.md`.
 
 ## Tests
 
