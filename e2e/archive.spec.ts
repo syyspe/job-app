@@ -51,7 +51,7 @@ test('archive an application, reveal it, and unarchive it', async ({ page }) => 
   const item = page.getByRole('listitem').filter({ has: row })
 
   await row.click()
-  await item.getByRole('button', { name: 'Archive' }).click()
+  await item.getByRole('button', { name: 'Archive', exact: true }).click()
   await expect(row).not.toBeVisible()
 
   // The specs share one database, so match the count loosely.
@@ -59,9 +59,9 @@ test('archive an application, reveal it, and unarchive it', async ({ page }) => 
   await expect(row).toBeVisible()
 
   await item.getByRole('button', { name: 'Unarchive' }).click()
-  await expect(item.getByRole('button', { name: 'Archive' })).toBeVisible()
+  await expect(item.getByRole('button', { name: 'Archive', exact: true })).toBeVisible()
 
   // Nothing is archived any more, so the toggle stops existing.
-  await expect(page.getByRole('button', { name: /archived$/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^(Show \d+|Hide) archived$/ })).toHaveCount(0)
   await expect(row).toBeVisible()
 })
