@@ -1,7 +1,38 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import type { Application } from '../src/types.ts'
 import { logIn } from './login.ts'
 
+function newerApplication(number: number): Application {
+  return {
+    id: -number,
+    company: `Newer ${number}`,
+    role: 'Engineer',
+    dateApplied: '2026-01-15',
+    deadline: '',
+    status: 'applied',
+    link: '',
+    notes: '',
+    archived: false,
+    createdAt: '2100-01-01 00:00:00',
+    updatedAt: '2100-01-01 00:00:00',
+    attachments: [],
+  }
+}
+
+// The specs share one list, so parallel specs can add newer rows at any time. These fill page 1 on every load.
+async function listNewerApplications(page: Page): Promise<void> {
+  const newer = [1, 2, 3].map(newerApplication)
+  await page.route('**/api/applications', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const response = await route.fetch()
+    const applications = (await response.json()) as Application[]
+    await route.fulfill({ response, json: [...newer, ...applications] })
+  })
+}
+
 test('archive an application, reveal it, and unarchive it', async ({ page }) => {
+  await listNewerApplications(page)
   await logIn(page)
   await page.getByRole('button', { name: 'Add an application' }).click()
 
