@@ -6,7 +6,9 @@ import { fakeAd } from '../../test/fakeJobAppAds.ts'
 import type { FakeAd } from '../../test/fakeJobAppAds.ts'
 import { makeTempDir } from '../../test/tempDir.ts'
 import type { TempDir } from '../../test/tempDir.ts'
-import { exportCases } from './evalCases.ts'
+import type { ModelStep } from './engine.ts'
+import { checkCases, exportCases } from './evalCases.ts'
+import type { EvalCase } from './evalCases.ts'
 
 let dir: TempDir
 let path: string
@@ -136,4 +138,77 @@ test("an invalid cases file is an exit-2 error and isn't overwritten", async () 
   })
   expect(readFileSync(path, 'utf8')).toBe(before)
   expect(fetched).toEqual([])
+})
+
+const BOTH_STEPS: ModelStep[] = ['prescreen', 'evaluation']
+
+function labelled(id: number, labels: EvalCase['labels'], body: string | null = 'Ad text'): EvalCase {
+  return { id, labels, ad: { title: `Developer ${id}`, company: '', location: '', deadline: '', url: '', body } }
+}
+
+const readyCases = [
+  labelled(1, { prescreen: 'keep', evaluation: 'keep' }),
+  labelled(2, { prescreen: 'reject', evaluation: 'reject' }),
+  labelled(3, { prescreen: 'keep', evaluation: 'skip' }, null),
+  labelled(4, { prescreen: 'skip', evaluation: 'keep' }),
+]
+
+function check(cases: EvalCase[], steps = BOTH_STEPS) {
+  return () => checkCases({ path: 'cases.json', cases }, steps)
+}
+
+function refusal(message: string) {
+  return expect.objectContaining({ exitCode: 2, message: `cases.json: ${message}` })
+}
+
+test.each([
+  ['blank', { prescreen: '', evaluation: 'keep' }, 'the prescreen label is blank'],
+  ['missing', { prescreen: 'keep' }, 'the evaluation label is blank'],
+  ['unknown', { prescreen: 'maybe', evaluation: 'keep' }, 'the prescreen label "maybe" is invalid'],
+  ['unknown and not text', { prescreen: 'keep', evaluation: 1 }, 'the evaluation label 1 is invalid'],
+])('a blank, missing or unknown label names the case and the step: %s', (_name, labels, problem) => {
+  const message = `case 12 (Developer 12): ${problem}: use keep, reject or skip`
+
+  // Whichever step is run, the labels of both are checked.
+  expect(check([...readyCases, labelled(12, labels)], ['prescreen'])).toThrow(refusal(message))
+  expect(check([...readyCases, labelled(12, labels)], ['evaluation'])).toThrow(refusal(message))
+})
+
+test('a title with a line break stays on the one line of the message', () => {
+  const blank = labelled(12, { prescreen: '', evaluation: '' })
+  blank.ad.title = 'Developer\nin two lines'
+
+  expect(check([blank])).toThrow(
+    refusal('case 12 (Developer in two lines): the prescreen label is blank: use keep, reject or skip'),
+  )
+})
+
+test.each([
+  ['null', null],
+  ['blank', ' \n '],
+])('a case without text needs skip for the evaluation: %s', (_name, body) => {
+  const withoutText = labelled(12, { prescreen: 'keep', evaluation: 'reject' }, body)
+
+  expect(check([...readyCases, withoutText], ['prescreen'])).toThrow(
+    refusal('case 12 (Developer 12): no ad text, so the evaluation label has to be skip'),
+  )
+})
+
+test('each step to be run needs a keep and a reject case', () => {
+  const noRejectForEvaluation = [
+    labelled(1, { prescreen: 'keep', evaluation: 'keep' }),
+    labelled(2, { prescreen: 'reject', evaluation: 'skip' }),
+  ]
+  const noKeepForPrescreen = [labelled(1, { prescreen: 'reject', evaluation: 'keep' })]
+
+  expect(check(noRejectForEvaluation)).toThrow(refusal('no reject case for the evaluation'))
+  expect(check(noRejectForEvaluation, ['prescreen'])).not.toThrow()
+  expect(check(noKeepForPrescreen)).toThrow(refusal('no keep case for the prescreen'))
+  expect(check([])).toThrow(refusal('no keep case for the prescreen'))
+})
+
+test('a fully labelled file passes', () => {
+  expect(check(readyCases)).not.toThrow()
+  // The same file is refused once one label is taken away.
+  expect(check([...readyCases, labelled(5, {})])).toThrow(CliError)
 })

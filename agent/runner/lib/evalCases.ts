@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { z } from 'zod'
 import { parseConfigFile } from '../../profile/lib/config.ts'
+import type { ModelStep } from './engine.ts'
 import type { Ad } from './jobApp.ts'
 import { writeState } from './state.ts'
 
@@ -70,3 +71,10 @@ export async function exportCases({ path, ids, getAd }: ExportOptions): Promise<
   if (added.length > 0) writeState(path, { ...file, cases: [...file.cases, ...added] })
   return exported
 }
+
+export interface LoadedCases {
+  path: string
+  cases: EvalCase[]
+}
+
+export function checkCases(_file: LoadedCases, _steps: ModelStep[]): void {}
