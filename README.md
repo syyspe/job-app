@@ -934,6 +934,7 @@ predate it are kept as they were; the content plan lists them.
 | `.claude/autopilot/` | 2–4 | The autopilot: runs a committed brief to a draft PR unattended |
 | `.claude/skills/autopilot/` | 1 | `/autopilot` — writes or checks a brief for an unattended run, starts it, helps with one that stopped |
 | `.claude/hooks/` | 3, 4 | Deterministic guardrails and approval gates |
+| `.claude/scripts/` | — | `private-net.sh` — runs a test command with its own ports, for tests that run out of them under WSL |
 | `.claude/agents/` | 2–4 | Subagents for repeated tasks (verification, docs audit), and the autopilot's agents |
 | `.claude/settings.json` | all | Wires hooks into tool events |
 | `.claude/skeleton.json` | — | Which skeleton version this repo came from, where that skeleton lives, and which of its files the project owns |

@@ -75,3 +75,10 @@ already published.
 If step 1 or 2 fails, fixing it is this session's job. A one-line fix happens
 here; anything substantial means a real return to Stage 3 — say so, and start
 a fresh Build session rather than quietly turning the Ship session into one.
+
+A random few tests failing with `EADDRINUSE`, different ones each run, is
+usually not the branch: under WSL's mirrored networking Linux has only about
+300 ephemeral ports, and tests that start servers use them up. Put
+`sh .claude/scripts/private-net.sh` in front of the test command, in
+`CLAUDE.md` or in the script it calls. The tests then have their own ports,
+and no network but loopback.
