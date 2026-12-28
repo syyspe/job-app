@@ -44,28 +44,24 @@ The brief's questions:
 
 ## Affected files
 
-- `scripts/private-net.sh` — new. Runs the command it is given in a private
-  network namespace, or directly where that isn't possible.
-- `scripts/private-net.test.ts` — new. Its tests.
+- `.claude/scripts/private-net.sh` — new. Runs the command it is given in a
+  private network namespace, or directly where that isn't possible.
+- `.claude/scripts/tests/private-net.test.sh` — new. Its tests.
 - `package.json` — `test` and `test:watch` go through the script.
-- `vite.config.ts` — add `scripts/**/*.test.ts` to `include`.
-- `tsconfig.server.json` — add `scripts` to `include`, so the test is
-  type-checked.
-- `CLAUDE.md` — the `Test:` command, the test globs, the `tsconfig` line, the
-  Architecture list, and the "Things Claude gets wrong here" entry.
+- `CLAUDE.md` — the `Test:` command and the "Things Claude gets wrong
+  here" entry.
 - `docs/testing.md` — see Docs.
 
 ## Work order
 
-1. `Private network script`: add `scripts/private-net.sh`, and add `scripts/`
-   to the two `include` lists (the config goes in the `Red:` commit, or the
-   test isn't picked up) — test: `scripts/private-net.test.ts`, the three
-   tests under Tests.
+1. `Private network script`: add `.claude/scripts/private-net.sh` —
+   test: `.claude/scripts/tests/private-net.test.sh`, the three checks under
+   Tests.
 
    ```sh
    #!/bin/sh
    # Runs a command with its own ports: WSL's mirrored networking shares only
-   # about 300 with Linux, and the unit tests need more.
+   # about 300 with Linux, and tests that start servers can need more.
    isolate='unshare --user --map-current-user --keep-caps --net'
    if $isolate ip link set lo up 2>/dev/null; then
      exec $isolate sh -c 'ip link set lo up && exec "$@"' sh "$@"
@@ -76,8 +72,9 @@ The brief's questions:
 
    This draft was tried: arguments with spaces and the exit code come through,
    only `lo` exists inside, and it falls back when `unshare` is missing.
-2. `Run the tests through it`: `"test": "sh scripts/private-net.sh vitest
-   run"` and `"test:watch": "sh scripts/private-net.sh vitest"` — test: none:
+2. `Run the tests through it`: `"test": "sh
+   .claude/scripts/private-net.sh vitest run"` and `"test:watch": "sh
+   .claude/scripts/private-net.sh vitest"` — test: none:
    no behaviour change in the product. Run the Test command three times in a
    row, without draining.
 3. `CLAUDE.md`: the command becomes `npm test -- --maxWorkers=4`. Replace the
@@ -85,11 +82,17 @@ The brief's questions:
    `EADDRINUSE` means the script fell back (look for its line on stderr);
    `npx vitest` directly skips the script; WSL's range is small and moves, so
    read it from `/proc/sys/net/ipv4/ip_local_port_range`. Full parallel can
-   time tests out. Keep the sysctl rule. Update the globs, the `tsconfig` line
-   and add `scripts/` to Architecture — test: none: no behaviour change.
+   time tests out. Keep the sysctl rule — test: none: no behaviour change.
 
 ## Assumptions
 
+- The script lives in `.claude/scripts/`, and its test is a shell script like
+  the autopilot's — the user wants to port both to the skeleton once this has
+  merged, so they carry nothing specific to this project or to Node. The port
+  itself is not part of this stream.
+- `npm test` doesn't run the script's test — it is run by hand when the script
+  changes, like the autopilot's tests. If the script broke, `npm test` itself
+  would show it.
 - Four workers instead of two — two was only there to save ports, and four is
   faster. The default isn't used because one run of four timed out.
 - The script falls back instead of failing — macOS, or a system that blocks
@@ -102,26 +105,28 @@ The brief's questions:
 
 ## Tests
 
-- New, in `scripts/private-net.test.ts` (`// @vitest-environment node`), each
-  spawning the script:
-  - `passes arguments and the exit code through`
-  - `gives the command a network with only loopback` — reads `/proc/net/dev`;
-    skipped where `unshare` can't make a namespace.
-  - `runs the command anyway when there is no unshare` — an empty `PATH`
+- New, `.claude/scripts/tests/private-net.test.sh`, run as `bash
+  .claude/scripts/tests/private-net.test.sh`. It runs the script and checks
+  that it:
+  - passes arguments and the exit code through;
+  - gives the command a network with only loopback, read from `/proc/net/dev`
+    (skipped, and said so, where `unshare` can't make a namespace);
+  - runs the command anyway when there is no `unshare`: an empty `PATH`
     folder; expects the command's output and the stderr line.
 - Failure cases: no namespace possible → runs on the shared ports and says so.
   The command fails → its own exit code.
 - Verification command: `npm test -- --maxWorkers=4`, three times in a row;
+  `bash .claude/scripts/tests/private-net.test.sh`;
   `npm run build`; `npm run lint`; then `npx playwright test`, after checking
   that 5173 and 3001 are free.
 
 ## Docs
 
 - Update: `docs/testing.md` — the command and the "Keep the two workers"
-  paragraph; the include globs ("four"); a "Where to look" row for `scripts/`;
-  that the tests have no outside network. No fixed port range.
-- Update: `docs/content-plan.md` — list `scripts/` among what is outside the
-  inventory. Its Baseline section records a past run and stays.
+  paragraph, and that the tests have no outside network. Link the script and
+  its test. No fixed port range.
+- Unchanged: `docs/content-plan.md` — `.claude/` is already outside its
+  inventory, and its Baseline section records a past run.
 - New: none.
 
 ## Proof
