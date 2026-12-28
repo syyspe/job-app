@@ -2,7 +2,14 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { makeTempDir } from '../../test/tempDir.ts'
 import type { TempDir } from '../../test/tempDir.ts'
-import { loadDailyRunConfig, loadDraftConfig, loadEngineConfig, loadRunnerConfig, loadSourcesConfig } from './runnerConfig.ts'
+import {
+  loadDailyRunConfig,
+  loadDraftConfig,
+  loadEngineConfig,
+  loadEvalConfig,
+  loadRunnerConfig,
+  loadSourcesConfig,
+} from './runnerConfig.ts'
 
 let dir: TempDir
 
@@ -278,6 +285,30 @@ describe('loadEngineConfig', () => {
         exitCode: 2,
         message: `${path}: api.prices.claude-sonnet-5-5: no price for a model api.models names`,
       }),
+    )
+  })
+})
+
+describe('evals', () => {
+  const defaults = { perRunUsd: 3, minKeptPercent: 95, minRejectedPercent: 80 }
+
+  test('evals has defaults, and each can be overridden', () => {
+    expect(loadEvalConfig(writeConfig({}))).toEqual(defaults)
+    for (const override of [{ perRunUsd: 0.5 }, { minKeptPercent: 100 }, { minRejectedPercent: 0 }]) {
+      expect(loadEvalConfig(writeConfig({ evals: override }))).toEqual({ ...defaults, ...override })
+    }
+  })
+
+  test.each([
+    ['perRunUsd', 0],
+    ['minKeptPercent', 120],
+    ['minKeptPercent', 94.5],
+    ['minRejectedPercent', -1],
+  ])('an invalid evals key is an exit-2 error naming the field: %s %d', (key, value) => {
+    const path = writeConfig({ evals: { [key]: value } })
+
+    expect(() => loadEvalConfig(path)).toThrow(
+      expect.objectContaining({ exitCode: 2, message: expect.stringContaining(`${path}: evals.${key}: `) }),
     )
   })
 })

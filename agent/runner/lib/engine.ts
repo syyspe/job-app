@@ -29,9 +29,15 @@ export interface StepSpec {
   timeoutMs: number
 }
 
+export interface StepSettings {
+  model: string
+  effort: string
+}
+
 export interface Engine {
   budget: StepBudget
   stepFor(spec: StepSpec): RunStep
+  settings(step: ModelStep): StepSettings
 }
 
 export interface EngineDeps {
@@ -40,6 +46,8 @@ export interface EngineDeps {
   // Where the month's API spend is kept, in api-spend.json.
   stateDir: string
   searchProfile: (request: SearchRequest) => Promise<SearchResult[]>
+  // Replaces config's api.perRunUsd.
+  perRunUsd?: number
   // Tests only: stands in for the SDK client.
   messages?: MessagesApi
 }
@@ -60,6 +68,7 @@ export function createEngine(api: ApiConfig, deps: EngineDeps): Engine {
   const budget = createRunBudget({ perRunUsd, monthlyUsd, prices, ledger })
   return {
     budget,
+    settings: () => ({ model: '', effort: '' }),
     stepFor: ({ step, ...spec }) => {
       const model = api.models[step]
       const effort = api.effort[step]

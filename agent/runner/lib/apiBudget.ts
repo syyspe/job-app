@@ -36,6 +36,10 @@ export interface RunBudgetOptions {
   ledger: SpendLedger
 }
 
+export function formatSpend(_spend: ApiSpend | null): string {
+  return ''
+}
+
 export function responseCost(price: ModelPrice, usage: TokenUsage): number {
   const dollars =
     usage.input_tokens * price.inputPerMTok +

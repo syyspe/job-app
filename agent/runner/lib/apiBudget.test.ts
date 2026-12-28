@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, test } from 'vitest'
 import { memoryLedger } from '../../test/memoryLedger.ts'
-import { createRunBudget, responseCost } from './apiBudget.ts'
+import { createRunBudget, formatSpend, responseCost } from './apiBudget.ts'
 
 const price = { inputPerMTok: 3, outputPerMTok: 15, cacheWritePerMTok: 3.75, cacheReadPerMTok: 0.3 }
 
@@ -94,4 +94,9 @@ test('spend is null until the run makes a call', () => {
   expect(budget.spend()).toBeNull()
   budget.charge('m', usage(0))
   expect(budget.spend()).toEqual({ runUsd: 0, monthUsd: 5, monthlyUsd: 30 })
+})
+
+test('formatSpend gives the run and the month, or says nothing was spent', () => {
+  expect(formatSpend({ runUsd: 0.4249, monthUsd: 4.1, monthlyUsd: 30 })).toBe('api: $0.42 run, $4.10 month')
+  expect(formatSpend(null)).toBe('api: nothing spent')
 })

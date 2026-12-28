@@ -67,3 +67,22 @@ test('api charges land in the state directory\'s spend ledger', async () => {
   expect(Object.values(ledger.months)).toEqual([expect.any(Number)])
   expect(engine.budget.spend()?.runUsd).toBeGreaterThan(0)
 })
+
+test("a caller's per-run cap replaces the configured one", async () => {
+  const envFile = dir.write('env', 'ANTHROPIC_API_KEY=sk-test\n')
+  const fake = fakeAnthropic([message('end_turn', [text('{}')])])
+  // Low enough for the one call to reach it; the configured 3 dollars is not.
+  const engine = createEngine(api, { ...deps(envFile), messages: fake.api, perRunUsd: 0.000001 })
+
+  await engine.stepFor({ step: 'evaluation', ...spec })('{}')
+
+  expect(engine.budget.canStart()).toBe(false)
+  expect(engine.budget.stopReason()).toMatch(/^API run cap reached/)
+})
+
+test('settings names the model and effort a step runs on', () => {
+  const engine = createEngine(api, deps(dir.write('env', 'ANTHROPIC_API_KEY=sk-test\n')))
+
+  expect(engine.settings('prescreen')).toEqual({ model: 'model-p', effort: 'low' })
+  expect(engine.settings('evaluation')).toEqual({ model: 'model-e', effort: 'medium' })
+})

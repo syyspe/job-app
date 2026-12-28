@@ -59,6 +59,16 @@ export function loadDailyRunConfig(path: string): DailyRunConfig {
   return parseConfigFile(path, dailyRunConfigSchema)
 }
 
+export interface EvalConfig {
+  perRunUsd: number
+  minKeptPercent: number
+  minRejectedPercent: number
+}
+
+export function loadEvalConfig(_path: string): EvalConfig {
+  return { perRunUsd: 0, minKeptPercent: 0, minRejectedPercent: 0 }
+}
+
 const sourceSchema = z.object({
   enabled: z.boolean(),
   termsCheckedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD').optional(),
