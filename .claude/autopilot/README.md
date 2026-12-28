@@ -49,8 +49,9 @@ Verify and review run again on every run for the same reason.
 
 `/autopilot` offers to start the run as a background task of its session. The
 run is the same one: the session only reads its output, through `updates.py`,
-which prints a line when the stage changes and each failed gate. When the run
-ends, the session passes on what is left to do, or settles why it stopped.
+which prints a line when the stage or the build's step changes, and each failed
+gate. When the run ends, the session passes on what is left to do, or settles
+why it stopped.
 
 There are two ways to stop a run:
 
