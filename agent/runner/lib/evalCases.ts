@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs'
 import { z } from 'zod'
+import { CliError } from '../../lib/cliError.ts'
 import { parseConfigFile } from '../../profile/lib/config.ts'
 import type { ModelStep } from './engine.ts'
 import type { Ad } from './jobApp.ts'
+import { oneLine } from './oneLine.ts'
 import { writeState } from './state.ts'
 
 // Loose objects, so an export keeps any key the user added. The labels aren't
@@ -77,4 +79,31 @@ export interface LoadedCases {
   cases: EvalCase[]
 }
 
-export function checkCases(_file: LoadedCases, _steps: ModelStep[]): void {}
+const LABELS: unknown[] = ['keep', 'reject', 'skip']
+
+function labelProblem({ labels }: EvalCase): string | undefined {
+  for (const step of ['prescreen', 'evaluation'] as const) {
+    const label = labels[step]
+    if (LABELS.includes(label)) continue
+    const problem = label === undefined || label === '' ? 'is blank' : `${JSON.stringify(label)} is invalid`
+    return `the ${step} label ${problem}: use keep, reject or skip`
+  }
+}
+
+function textProblem({ labels, ad }: EvalCase): string | undefined {
+  if (hasText(ad.body) || labels.evaluation === 'skip') return undefined
+  return 'no ad text, so the evaluation label has to be skip'
+}
+
+// Both steps' labels are checked, whichever step is run: skip is the way to
+// leave a case out.
+export function checkCases({ path, cases }: LoadedCases, steps: ModelStep[]): void {
+  for (const problemOf of [labelProblem, textProblem]) {
+    const refused = cases.find(problemOf)
+    if (refused) throw new CliError(2, oneLine(`${path}: case ${refused.id} (${refused.ad.title}): ${problemOf(refused)}`))
+  }
+  for (const step of steps) {
+    const missing = ['keep', 'reject'].find((label) => !cases.some(({ labels }) => labels[step] === label))
+    if (missing) throw new CliError(2, `${path}: no ${missing} case for the ${step}`)
+  }
+}
