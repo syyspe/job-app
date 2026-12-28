@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Follows a run's output and prints what is worth telling the user: a line
-when the stage changes, and each failed gate.
+when the stage or the build's step changes, and each failed gate.
 
     python3 .claude/autopilot/updates.py <file with run.py's output>
 
@@ -15,7 +15,8 @@ import time
 
 from config import STAGES
 
-STAGE = re.compile(rf"^({'|'.join(STAGES)}): (?!ok: |FAILED: )")
+# The stage and, in a build, the step: "build: The cap (step 6/8, test)".
+TURN = re.compile(rf"^({'|'.join(STAGES)}): (?!ok: |FAILED: )(?:.*\(step (\d+)/)?")
 FAILED = re.compile(r"^[\w -]+: FAILED: ")
 END = "Used: "  # printed when a run finishes, stops or crashes
 LOOK_SECONDS = 1
@@ -25,14 +26,14 @@ class Updates:
     """Picks the updates out of the lines, given in order."""
 
     def __init__(self):
-        self.stage = ""
+        self.position = None  # the stage and step
 
     def has(self, line):
-        turn = STAGE.match(line)
+        turn = TURN.match(line)
         if not turn:
             return bool(FAILED.match(line))
-        changed = turn[1] != self.stage
-        self.stage = turn[1]
+        changed = turn.groups() != self.position
+        self.position = turn.groups()
         return changed
 
 

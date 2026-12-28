@@ -20,7 +20,7 @@ START='Logs: /x/.autopilot/runs/001-export/now
 preflight: ok: the tests pass'
 END='Used: 9 turns, $1.00, 5 min'
 
-# --- A line per stage, and each failed gate.
+# --- A line per stage, each step of the build, and each failed gate.
 updates "$START" "sandbox: off
 plan: autopilot-plan is working
 plan: ok: the plan is committed
@@ -51,6 +51,7 @@ plan: autopilot-plan is working
 build: Print it (step 1/2, test)
 build step 1 green: FAILED: the tests pass
 build step 1 green: FAILED: lint passes
+build: Tidy up (step 2/2)
 verify: verifier is working
 verify: FAILED: the verdict
 build: fixing what was found (rework)
@@ -61,10 +62,14 @@ same "ends with the run" "$code" 0
 updates "$START
 plan: autopilot-plan is working
 plan: FAILED: the plan is complete
-build: Print it (step 1/2, test)" "build: Print it (step 1/2, code)
+build: Print it (step 1/3, test)
+build: Print it (step 1/3, code)
+build: Count it (step 2/3, test)" "build: Count it (step 2/3, code)
+build: Tidy up (step 3/3)
 review: autopilot-review is working
 $END"
-same "started again" "$out" "build: Print it (step 1/2, test)
+same "started again" "$out" "build: Count it (step 2/3, test)
+build: Tidy up (step 3/3)
 review: autopilot-review is working"
 
 updates "$START
