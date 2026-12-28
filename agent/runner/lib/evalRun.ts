@@ -1,6 +1,7 @@
 import type { ModelStep } from './engine.ts'
 import type { EvalCase } from './evalCases.ts'
 import type { EvaluationOutcome } from './evaluate.ts'
+import { mapLimit } from './mapLimit.ts'
 import type { PrescreenOutcome } from './prescreen.ts'
 
 export type CaseAd = EvalCase['ad']
@@ -29,14 +30,34 @@ export interface StepResult {
   cases: CaseResult[]
 }
 
-export function prescreenAnswer(_outcome: PrescreenOutcome): Answer {
-  return { kind: 'not_started' }
+export function prescreenAnswer(outcome: PrescreenOutcome): Answer {
+  if (outcome.kind === 'failed') return outcome
+  const { verdict, reason } = outcome.prescreen
+  return { kind: 'answered', label: verdict === 'promising' ? 'keep' : 'reject', verdict, reasons: [reason] }
 }
 
-export function evaluationAnswer(_outcome: EvaluationOutcome): Answer {
-  return { kind: 'not_started' }
+export function evaluationAnswer(outcome: EvaluationOutcome): Answer {
+  if (outcome.kind === 'failed') return outcome
+  const { verdict, reasons } = outcome.transition.evaluation
+  return { kind: 'answered', label: verdict === 'suitable' ? 'keep' : 'reject', verdict, reasons }
 }
 
-export async function runEvalStep(_step: EvalStep, _cases: EvalCase[]): Promise<StepResult> {
-  return { cases: [] }
+// One answer per ad, in order.
+async function askAll({ concurrency, canStart, ask }: EvalStep, ads: CaseAd[]): Promise<Answer[]> {
+  const answers = await mapLimit(ads, { limit: concurrency, canStart }, ask)
+  // mapLimit leaves out the ads that never started, always the last ones.
+  return ads.map((_ad, index) => answers[index] ?? { kind: 'not_started' })
+}
+
+// The cases must have passed checkCases, so every label is one of the three.
+export async function runEvalStep(step: EvalStep, cases: EvalCase[]): Promise<StepResult> {
+  const labelled = cases.filter(({ labels }) => labels[step.name] !== 'skip')
+  const answers = await askAll(step, labelled.map(({ ad }) => ad))
+  return {
+    cases: labelled.map(({ ad, labels }, index) => ({
+      title: ad.title,
+      expected: labels[step.name] as Label,
+      answer: answers[index],
+    })),
+  }
 }
