@@ -24,15 +24,27 @@ when a helper changes: update the tables here when you add or remove one.
 
 | Command | Runs |
 |---|---|
-| `npm test -- --maxWorkers=2` | Every Vitest test, once |
+| `npm test -- --maxWorkers=4` | Every Vitest test, once |
 | `npm test -- <path>` | The files whose path matches |
 | `npm run test:watch` | Vitest, watching |
 | `npm run test:e2e` | Playwright against the dev servers it starts |
 | `npm run test:e2e:prod` | The same specs against `npm start`, the production build |
 
-Keep the two workers. WSL here has only about 300 ephemeral ports, and the
-tests that listen on port 0 can use them up. `CLAUDE.md`, "Things Claude gets
-wrong here", describes the symptom and what to do.
+`npm test` and `npm run test:watch` start Vitest through
+[`private-net.sh`](../.claude/scripts/private-net.sh), in a network namespace
+of its own. WSL gives Linux only a few hundred ephemeral ports, and the tests
+that listen on port 0 can use them up; the namespace has Linux's full default
+range. It also has only a loopback interface, so a unit test can't reach the
+LAN or the internet.
+
+- **`npx vitest` skips the script** and uses the shared ports.
+- **Where a namespace can't be made**, the script says so on stderr and runs
+  the tests on the shared ports. `CLAUDE.md`, "Things Claude gets wrong here",
+  describes the symptom.
+- **Keep the four workers.** With one per core, tests can time out.
+- `npm test` doesn't run the script's own test. After changing the script, run
+  [`private-net.test.sh`](../.claude/scripts/tests/private-net.test.sh) with
+  `bash`.
 
 CI runs no tests. Its one workflow reviews pull requests.
 
