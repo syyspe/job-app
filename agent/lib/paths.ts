@@ -23,8 +23,9 @@ export function promptsDir(env: Env): string {
   return join(base, 'job-agent', 'prompts')
 }
 
-export function evalCasesPath(_env: Env): string {
-  return ''
+export function evalCasesPath(env: Env): string {
+  const base = env.XDG_CONFIG_HOME || join(home(env), '.config')
+  return join(base, 'job-agent', 'evals', 'cases.json')
 }
 
 export function stateDir(env: Env): string {
