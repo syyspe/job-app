@@ -19,7 +19,9 @@ export type PrescreenOutcome =
   | { kind: 'failed'; category: FailureCategory | 'invalid_result'; detail?: string }
 
 // The alert carries only these four fields; there is no description to judge.
-export function prescreenInput(ad: AdSummary): string {
+export type PrescreenFields = Pick<AdSummary, 'title' | 'company' | 'location' | 'deadline'>
+
+export function prescreenInput(ad: PrescreenFields): string {
   const { title, company, location, deadline } = ad
   return JSON.stringify({ title, company, location, deadline })
 }
@@ -30,7 +32,7 @@ function toPrescreen({ verdict, reason }: z.infer<typeof outputSchema>): AdPresc
 }
 
 // The CLI checks the schema; the runner checks it again before acting on it.
-export async function prescreenAd(ad: AdSummary, runStep: RunStep): Promise<PrescreenOutcome> {
+export async function prescreenAd(ad: PrescreenFields, runStep: RunStep): Promise<PrescreenOutcome> {
   const result = await runStep(prescreenInput(ad))
   if (result.kind === 'failed') return result
   const parsed = outputSchema.safeParse(result.output)

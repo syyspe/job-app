@@ -26,7 +26,9 @@ export type EvaluationOutcome =
 
 export type RunStep = (input: string) => Promise<SandboxResult>
 
-export function adInput(ad: Ad): string {
+export type AdFields = Pick<Ad, 'title' | 'company' | 'location' | 'deadline' | 'url' | 'body'>
+
+export function adInput(ad: AdFields): string {
   const { title, company, location, deadline, url, body } = ad
   return JSON.stringify({ title, company, location, deadline, url, body })
 }
@@ -40,7 +42,7 @@ function toTransition({ verdict, fitSummary, reasons }: z.infer<typeof outputSch
 }
 
 // The CLI checks the schema; the runner checks it again before acting on it.
-export async function evaluateAd(ad: Ad, runStep: RunStep): Promise<EvaluationOutcome> {
+export async function evaluateAd(ad: AdFields, runStep: RunStep): Promise<EvaluationOutcome> {
   const result = await runStep(adInput(ad))
   if (result.kind === 'failed') return result
   const parsed = outputSchema.safeParse(result.output)

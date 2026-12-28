@@ -4,12 +4,11 @@
 // summary.alwaysSend. It never drafts. Task Scheduler starts it through
 // daily-run.sh.
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { runCommand } from '../../lib/cliError.ts'
 import { configPath, envPath, indexPath, promptsDir, stateDir } from '../../lib/paths.ts'
 import type { Env } from '../../lib/paths.ts'
-import { loadProfileConfig, readConfigFile } from '../../profile/lib/config.ts'
+import { loadProfileConfig } from '../../profile/lib/config.ts'
 import { checkOllama, createOllama } from '../../profile/lib/ollama.ts'
 import { openIndex } from '../../profile/lib/store.ts'
 import type { IndexStore } from '../../profile/lib/store.ts'
@@ -17,13 +16,11 @@ import { runDaily } from '../lib/dailyRun.ts'
 import type { DailyReport, DailyRunOptions } from '../lib/dailyRun.ts'
 import { loadEngine } from '../lib/engine.ts'
 import { loadJobAppEnv, loadMailEnv, loadSmtpEnv } from '../lib/env.ts'
-import { EVALUATION_FRAMING, EVALUATION_PROMPT, EVALUATION_SCHEMA, evaluateAd } from '../lib/evaluate.ts'
 import { createJobAppClient } from '../lib/jobApp.ts'
 import { acquireRunLock } from '../lib/lock.ts'
 import { openMailbox } from '../lib/mailbox.ts'
+import { loadEvaluationStep, loadPrescreenStep } from '../lib/modelSteps.ts'
 import { createPoliteHttp } from '../lib/politeHttp.ts'
-import { PRESCREEN_FRAMING, PRESCREEN_PROMPT, PRESCREEN_SCHEMA, prescreenAd } from '../lib/prescreen.ts'
-import { buildSystemPrompt } from '../lib/prompts.ts'
 import { loadDailyRunConfig, loadRunnerConfig, loadSourcesConfig } from '../lib/runnerConfig.ts'
 import { failureLines, runOutputLines } from '../lib/runOutput.ts'
 import { sendMail } from '../lib/smtp.ts'
@@ -34,17 +31,19 @@ import { createRunnerState, localDate } from '../lib/state.ts'
 // Everything read from config, prompts and env, before the lock is taken.
 function loadSetup(env: Env) {
   const path = configPath(env)
-  const prompts = promptsDir(env)
   const envFile = envPath(env)
   const profile = loadProfileConfig(path)
+  const engine = loadEngine(env, profile)
+  const runner = loadRunnerConfig(path)
+  const stepSetup = { engine, config: runner, promptsDir: promptsDir(env) }
   return {
     profile,
-    engine: loadEngine(env, profile),
-    runner: loadRunnerConfig(path),
+    budget: engine.budget,
+    runner,
     sources: loadSourcesConfig(path, CONNECTORS),
     daily: loadDailyRunConfig(path),
-    prescreenPrompt: buildSystemPrompt(PRESCREEN_FRAMING, readConfigFile(join(prompts, 'prescreen.md'))),
-    evaluatePrompt: buildSystemPrompt(EVALUATION_FRAMING, readConfigFile(join(prompts, 'evaluate.md'))),
+    prescreen: loadPrescreenStep(stepSetup),
+    evaluate: loadEvaluationStep(stepSetup),
     envFile,
     jobAppEnv: loadJobAppEnv(envFile),
     mail: loadMailEnv(envFile),
@@ -65,27 +64,6 @@ function fetchOptions(setup: Setup, today: string): DailyRunOptions['fetch'] {
   return { connectors: CONNECTORS, sources: setup.sources, today, httpFor }
 }
 
-function prescreenOptions(setup: Setup): DailyRunOptions['prescreen'] {
-  const runStep = setup.engine.stepFor({
-    step: 'prescreen',
-    prompt: PRESCREEN_PROMPT,
-    systemPrompt: setup.prescreenPrompt,
-    schema: PRESCREEN_SCHEMA,
-    timeoutMs: setup.runner.prescreen.timeoutMs,
-  })
-  return { config: setup.runner.prescreen, prescreen: (ad) => prescreenAd(ad, runStep) }
-}
-
-function modelOptions(setup: Setup): Pick<DailyRunOptions, 'evaluation' | 'budget'> {
-  const { engine } = setup
-  const evaluate = { prompt: EVALUATION_PROMPT, systemPrompt: setup.evaluatePrompt, schema: EVALUATION_SCHEMA }
-  const runEvaluateStep = engine.stepFor({ step: 'evaluation', ...evaluate, timeoutMs: setup.runner.evaluation.timeoutMs })
-  return {
-    evaluation: { config: setup.runner, evaluate: (ad) => evaluateAd(ad, runEvaluateStep) },
-    budget: engine.budget,
-  }
-}
-
 function dailyOptions(setup: Setup, store: IndexStore | null): DailyRunOptions {
   const today = localDate(new Date())
   const { profile, envFile } = setup
@@ -97,11 +75,12 @@ function dailyOptions(setup: Setup, store: IndexStore | null): DailyRunOptions {
     openMailbox: () => openMailbox({ ...setup.mail, envPath: envFile }),
     collect: { connectors: CONNECTORS, sources: setup.sources, today, titleRules: setup.runner.titleRules.reject },
     fetch: fetchOptions(setup, today),
-    prescreen: prescreenOptions(setup),
+    prescreen: { config: setup.runner.prescreen, prescreen: setup.prescreen },
     handoverWaitDays: setup.daily.handoverWaitDays,
     checkHealth: () => checkOllama(profile),
     sync: syncFolder && store ? { config: { ...profile, syncFolder }, store, ollama } : null,
-    ...modelOptions(setup),
+    evaluation: { config: setup.runner, evaluate: setup.evaluate },
+    budget: setup.budget,
     summary: {
       recipient: setup.daily.summary.recipient,
       alwaysSend: setup.daily.summary.alwaysSend,
