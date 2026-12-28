@@ -39,8 +39,13 @@ test('archive an application, reveal it, and unarchive it', async ({ page }) => 
   await page.getByRole('textbox', { name: 'Company' }).fill('Archivco')
   await page.getByRole('textbox', { name: 'Role' }).fill('Engineer')
   await page.getByLabel('Date applied', { exact: true }).fill('2026-01-15')
+  await page.getByLabel('Deadline', { exact: true }).fill('2100-01-01')
   await page.getByRole('button', { name: 'Add application' }).click()
 
+  await expect(page.getByRole('textbox', { name: 'Company' })).toHaveValue('')
+
+  // Latest first, so this row stays on page 1 whatever the other specs add.
+  await page.getByLabel('Sort by').selectOption({ label: 'Deadline' })
   const row = page.getByRole('button', { name: /Archivco/ })
   await expect(row).toBeVisible()
   const item = page.getByRole('listitem').filter({ has: row })
