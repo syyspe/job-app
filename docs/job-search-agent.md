@@ -184,8 +184,8 @@ It then records `{cliVersion, checkedAt}` in
 `~/.local/state/job-agent/sandbox-check.json`. When `claude --version` doesn't
 match that record, `agent:draft` re-runs the probes itself and records the new
 version if they pass. If they fail, nothing is recorded and the command exits 1
-naming the failed properties, with the ad untouched. `agent:run` and
-`agent:evaluate` run no `claude -p`, so they check nothing.
+naming the failed properties, with the ad untouched. `agent:run`,
+`agent:evaluate` and `agent:eval` run no `claude -p`, so they check nothing.
 
 The summary recipient is fixed in private config. No value from an ad or a
 model response can select a recipient, file path or status, and a URL is
@@ -204,6 +204,7 @@ synthetic.
 | `~/.config/job-agent/env` (mode 600) | Mail and job-app secrets: `JOBAPP_API_URL`, `JOBAPP_USERNAME`, `JOBAPP_PASSWORD`, `MAIL_IMAP_HOST`, `MAIL_SMTP_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`; `ANTHROPIC_API_KEY`, for the pre-screen and evaluation |
 | `~/.config/job-agent/config.json` | Recipient, source switches, caps, `handoverWaitDays`, title rules, corpus paths, file name prefix, Ollama URL and embedding model |
 | `~/.config/job-agent/prompts/` | Headless evaluation and drafting rules adapted from the three job application skills |
+| `~/.config/job-agent/evals/cases.json` | Real ads with the user's own labels, for `agent:eval` |
 | `~/.local/state/job-agent/` | Run lock, mail watermarks, daily counters, unreported source failures, logs |
 | `~/.local/share/job-agent/` | Profile index |
 
@@ -283,8 +284,8 @@ source with a `fetchAd`, and exists as Duunitori's rollback (section 10):
 { "sources": { "duunitori": { "enabled": true, "termsCheckedOn": "YYYY-MM-DD", "fetch": "automatic" } } }
 ```
 
-The key `046-duunitori-terms-decision` owns, read only by `agent:run`, with its
-defaults. `concurrency` is 1–8. The pre-screen criteria live in
+The key `046-duunitori-terms-decision` owns, used by `agent:run` and, except
+`perRunCap`, by `agent:eval`, with its defaults. `concurrency` is 1–8. The pre-screen criteria live in
 `prompts/prescreen.md`, after the fixed framing from
 `agent/runner/prompts/prescreen.framing.md`; the repo ships only a synthetic
 `prescreen.example.md`:

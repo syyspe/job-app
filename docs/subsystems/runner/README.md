@@ -17,7 +17,7 @@ Reading alerts is [ad-sources](../ad-sources/README.md); asking Claude is
 |---|---|
 | Set up or schedule the daily run | [README](../../../README.md), "Daily run" |
 | The order of the steps, and what happens when one fails | `runDaily` in `@file agent/runner/lib/dailyRun.ts` |
-| How the run's parts are put together | `@file agent/runner/commands/run.ts` |
+| How the run's parts are put together | `@file agent/runner/commands/run.ts`; its two model steps in `modelSteps.ts`, see [model-steps](../model-steps/README.md) |
 | A config key, its default or its check | `@file agent/runner/lib/runnerConfig.ts` |
 | A credential | `@file agent/runner/lib/env.ts` |
 | Call another job-app route | `@file agent/runner/lib/jobApp.ts` |
@@ -33,6 +33,7 @@ Reading alerts is [ad-sources](../ad-sources/README.md); asking Claude is
 | `agent:collect` | Yes | — |
 | `agent:draft` | Yes | Runs it if needed; failing exits 1 |
 | `agent:evaluate` | No | — |
+| `agent:eval`, `agent:eval-export` | No | — |
 | `profile:sync` | No | — |
 
 Each loads its config, prompts and credentials first, so a mistake there exits 2
@@ -100,12 +101,13 @@ All of these read `config.json` and ignore the keys they don't own:
 
 | Loader | Keys | Read by |
 |---|---|---|
-| `loadRunnerConfig` | `titleRules`, `evaluation`, `prescreen` | `run`, `collect`, `evaluate` |
+| `loadRunnerConfig` | `titleRules`, `evaluation`, `prescreen` | `run`, `collect`, `evaluate`, `eval` |
 | `loadSourcesConfig` | `sources` | `run`, `collect` |
 | `loadDailyRunConfig` | `handoverWaitDays`, `summary` | `run` |
-| `loadEngineConfig` | `api`, and the old `engine`, which may only say `"api"` | `run`, `evaluate` |
+| `loadEngineConfig` | `api`, and the old `engine`, which may only say `"api"` | `run`, `evaluate`, `eval` |
+| `loadEvalConfig` | `evals` | `eval` |
 | `loadDraftConfig` | `drafting` | `draft` |
-| `loadProfileConfig`, in `agent/profile/` | `ollamaUrl`, `embeddingModel`, `corpus`, `syncFolder` | `run`, `evaluate`, `draft`, `sync` |
+| `loadProfileConfig`, in `agent/profile/` | `ollamaUrl`, `embeddingModel`, `corpus`, `syncFolder` | `run`, `evaluate`, `eval`, `draft`, `sync` |
 
 Credentials come from the `env` file beside it. They are parsed, never loaded
 into `process.env`, so no child process inherits them.
@@ -144,7 +146,8 @@ are exceptions: an unreadable `sandbox-check.json` counts as missing, and a
 - **A new `guarded` step needs a label in `STEP_LABELS`** in `story.ts`, or its
   failure reads "undefined failed".
 - **`runSpend` in `@file src/lib/agentRuns.ts` parses the `api:` line** that
-  `runOutput.ts` prints. Change both together.
+  `runOutput.ts` prints last. Its text is `formatSpend` in
+  `@file agent/runner/lib/apiBudget.ts`. Change both together.
 - **Fetching is mostly silent.** The report holds counts for fetches, expired
   hand-overs and synced files, but neither output prints them. A failed fetch
   shows only as a block or once the ad has failed.

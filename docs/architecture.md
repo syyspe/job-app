@@ -26,6 +26,7 @@ here applies for a job.
 | The daily run, its config or its summary email | [runner](subsystems/runner/README.md) | `agent/runner/lib/dailyRun.ts` |
 | A job site or its alert emails | [ad-sources](subsystems/ad-sources/README.md) | `agent/runner/lib/sources/` |
 | Prompts, models, spend, the sandbox | [model-steps](subsystems/model-steps/README.md) | `agent/runner/lib/engine.ts`, `agent/runner/prompts/` |
+| How good the agent's verdicts are | [model-steps](subsystems/model-steps/README.md#the-evals) | `agent/runner/commands/eval.ts`, `agent/runner/lib/eval*.ts` |
 | What the agent knows about the user | [profile-corpus](subsystems/profile-corpus/README.md) | `agent/profile/` |
 | Write or run a test | [testing](testing.md) | — |
 | Set something up or run a command | [README](../README.md) | `package.json` |
@@ -115,7 +116,7 @@ favicon and the font come from `public/`, which Vite copies as it is.
 |---|---|
 | Server settings | `.env` (see `.env.example`) |
 | Database, attachment files | `DB_PATH`, `UPLOADS_DIR` |
-| Agent settings, credentials, private prompts | `~/.config/job-agent/`: `config.json`, `env`, `prompts/` |
+| Agent settings, credentials, private prompts, labelled eval cases | `~/.config/job-agent/`: `config.json`, `env`, `prompts/`, `evals/cases.json` |
 | Profile index | `~/.local/share/job-agent/profile.db`; can be rebuilt |
 | Run lock, mail position, source counters, API spend, sandbox record, logs | `~/.local/state/job-agent/` |
 | MCP server's login | `JOBAPP_*`, set by Claude Desktop |

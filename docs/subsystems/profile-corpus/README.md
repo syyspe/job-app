@@ -22,7 +22,7 @@ This page also covers `agent/lib/`, the two helpers all of `agent/` shares.
 | How text is cut up | `@file agent/profile/lib/chunk.ts` |
 | Change what the model is told about the tool | `@file agent/profile/lib/searchTool.ts` |
 | How the index is stored | `@file agent/profile/lib/store.ts`, the only file that knows |
-| Where the agent's files live | `@file agent/lib/paths.ts` |
+| Where the agent's files live: config, credentials, prompts, eval cases, state, index | `@file agent/lib/paths.ts` |
 | Fail with a message for the user | `CliError` in `@file agent/lib/cliError.ts` |
 
 ## Building the index
