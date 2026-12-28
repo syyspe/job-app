@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { UserEvent } from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { ToastProvider } from './components/ToastProvider'
@@ -74,6 +75,24 @@ function renderApp() {
   )
 }
 
+/** A response that arrives when the test resolves it. */
+function heldResponse() {
+  let resolve!: (response: Response) => void
+  const promise = new Promise<Response>((settle) => {
+    resolve = settle
+  })
+  return { promise, resolve }
+}
+
+async function submitLogin(user: UserEvent, password: string) {
+  await user.type(
+    await screen.findByRole('textbox', { name: 'Username' }),
+    'testuser',
+  )
+  await user.type(screen.getByLabelText('Password'), password)
+  await user.click(screen.getByRole('button', { name: 'Log in' }))
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
 })
@@ -99,12 +118,7 @@ test('a failed login shows an error toast', async () => {
   stubFetch(401)
   renderApp()
 
-  await user.type(
-    await screen.findByRole('textbox', { name: 'Username' }),
-    'testuser',
-  )
-  await user.type(screen.getByLabelText('Password'), 'wrong')
-  await user.click(screen.getByRole('button', { name: 'Log in' }))
+  await submitLogin(user, 'wrong')
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Invalid username or password',
@@ -167,4 +181,38 @@ test('an expired session shows the message and the login form', async () => {
     'Your session expired — please log in again',
   )
   expect(screen.getByRole('button', { name: 'Log in' })).toBeVisible()
+})
+
+test('a 401 after logging out shows no expired message', async () => {
+  const user = userEvent.setup()
+  const list = heldResponse()
+  stubFetch(200, sampleUser, { '/api/applications': () => list.promise })
+  renderApp()
+
+  await user.click(await screen.findByRole('button', { name: 'Log out' }))
+  await screen.findByText('Logged out')
+  await act(async () => list.resolve(unauthorized()))
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a 401 from before a logout keeps the next login', async () => {
+  const user = userEvent.setup()
+  const firstList = heldResponse()
+  const listAnswers = vi
+    .fn<Answer>(() => new Response(JSON.stringify(sampleApplications), { status: 200 }))
+    .mockReturnValueOnce(firstList.promise)
+  stubFetch(200, sampleUser, {
+    '/api/applications': listAnswers,
+    '/api/login': () => new Response(JSON.stringify(sampleUser), { status: 200 }),
+  })
+  renderApp()
+
+  await user.click(await screen.findByRole('button', { name: 'Log out' }))
+  await submitLogin(user, 'right')
+  await screen.findByRole('button', { name: /Acme/ })
+  await act(async () => firstList.resolve(unauthorized()))
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible()
 })
