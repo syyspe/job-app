@@ -89,7 +89,7 @@ test('a linked ad selects its group and is the current, scrolled-to row', async 
   expect(within(row).getByText('Failed ad')).toBeVisible()
   expect(screen.getAllByRole('listitem')).toHaveLength(2)
   expect(screen.getByRole('button', { name: 'Failed 2' })).toHaveAttribute('aria-pressed', 'true')
-  expect(scrolled).toHaveBeenCalledTimes(1)
+  await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1))
 })
 
 test('the linked group is chosen once; the user can still change the filter', async () => {
