@@ -216,3 +216,21 @@ test('a 401 from before a logout keeps the next login', async () => {
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Log out' })).toBeVisible()
 })
+
+test('a session that expires after a failed logout still shows the message', async () => {
+  const user = userEvent.setup()
+  stubFetch(200, basicUser, {
+    '/api/logout': () => Promise.reject(new TypeError('Failed to fetch')),
+    '/api/ads': unauthorized,
+  })
+  renderApp()
+
+  await user.click(await screen.findByRole('button', { name: 'Log out' }))
+  expect(await screen.findByText('Could not log out — please try again')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Ad inbox' }))
+
+  expect(
+    await screen.findByText('Your session expired — please log in again'),
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Log in' })).toBeVisible()
+})

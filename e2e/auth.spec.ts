@@ -103,3 +103,14 @@ test('an expired session shows the message and the login form', async ({ page },
 
   await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeVisible()
 })
+
+test("a logout that can't reach the server says so", async ({ page }, testInfo) => {
+  await page.route('**/api/logout', (route) => route.abort())
+  await logIn(page)
+
+  await page.getByRole('button', { name: 'Log out' }).click()
+  await expect(page.getByText('Could not log out — please try again')).toBeVisible()
+  await attachShot(page, testInfo, 'failed-logout')
+
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
+})
