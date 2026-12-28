@@ -25,23 +25,32 @@ const sampleApplications: Application[] = [
   },
 ]
 
-function stubFetch(meStatus: number, me: User = sampleUser) {
+type Answer = () => Response | Promise<Response>
+
+const unauthorized = () =>
+  new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 })
+
+/** `overrides` answers a path in place of the usual response. */
+function stubFetch(
+  meStatus: number,
+  me: User = sampleUser,
+  overrides: Record<string, Answer> = {},
+) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.toString()
+      if (overrides[url]) return overrides[url]()
       if (url.endsWith('/api/me')) {
         return meStatus === 200
           ? new Response(JSON.stringify(me), { status: 200 })
-          : new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 })
+          : unauthorized()
       }
       if (url.endsWith('/api/users')) {
         return new Response(JSON.stringify([me]), { status: 200 })
       }
       if (url.endsWith('/api/login')) {
-        return new Response(JSON.stringify({ error: 'unauthorized' }), {
-          status: 401,
-        })
+        return unauthorized()
       }
       if (url.endsWith('/api/config')) {
         return new Response(JSON.stringify({ pageSize: 7 }), { status: 200 })
@@ -148,4 +157,14 @@ test('a basic user gets the applications view and no admin control', async () =>
 
   expect(await screen.findByRole('button', { name: /Acme/ })).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Admin' })).not.toBeInTheDocument()
+})
+
+test('an expired session shows the message and the login form', async () => {
+  stubFetch(200, sampleUser, { '/api/applications': unauthorized })
+  renderApp()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Your session expired — please log in again',
+  )
+  expect(screen.getByRole('button', { name: 'Log in' })).toBeVisible()
 })

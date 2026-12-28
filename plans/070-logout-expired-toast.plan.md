@@ -52,8 +52,9 @@ for a request sent in between (the ad inbox polls every 3 s).
      it in place of their inline arrows.
    - `useApiAction` calls `onUnauthorized()` on `UnauthorizedError` and returns.
    - Add to `App.test.tsx` `an expired session shows the message and the login
-     form`, which passes before and after the move. Remove the toast assertions
-     from the two view tests, and rename AdminView's to match.
+     form`, which passes before and after the move. Remove the toast assertion
+     from ApplicationsView's test. AdminView's is deleted: without its toast
+     assertion it repeats `an expired session calls onUnauthorized` there.
    - Extract `submitLogin` in `e2e/login.ts`.
 
 2. `Ignore a 401 from an ended session`: add `liveUser` — test: e2e `a request

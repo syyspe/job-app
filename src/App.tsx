@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AdminView } from './components/AdminView.tsx'
 import { AdsView } from './components/AdsView.tsx'
 import { ApplicationsView } from './components/ApplicationsView.tsx'
@@ -14,9 +14,10 @@ import './applications.css'
 import './admin.css'
 import './ads.css'
 
-function useCurrentUser() {
+function useSession(onLoggedOut: () => void) {
   const [user, setUser] = useState<User | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const { showSuccess, showError } = useToast()
 
   useEffect(() => {
     async function load() {
@@ -30,21 +31,10 @@ function useCurrentUser() {
     void load()
   }, [])
 
-  return { user, setUser, loaded }
-}
-
-/** The ad a summary link names, read once: the hash outlives the in-page login. */
-function useLinkedAd() {
-  const [focusAdId] = useState(() => adIdFromHash(window.location.hash) ?? undefined)
-  const initialView: View = focusAdId === undefined ? 'applications' : 'ads'
-  return { focusAdId, initialView }
-}
-
-function App() {
-  const { user, setUser, loaded } = useCurrentUser()
-  const { focusAdId, initialView } = useLinkedAd()
-  const [view, setView] = useState<View>(initialView)
-  const { showSuccess, showError } = useToast()
+  const handleUnauthorized = useCallback(() => {
+    setUser(null)
+    showError('Your session expired — please log in again')
+  }, [showError])
 
   async function handleLogin(username: string, password: string) {
     try {
@@ -58,9 +48,26 @@ function App() {
   async function handleLogout() {
     await logout()
     setUser(null)
-    setView('applications')
+    onLoggedOut()
     showSuccess('Logged out')
   }
+
+  return { user, loaded, handleUnauthorized, handleLogin, handleLogout }
+}
+
+/** The ad a summary link names, read once: the hash outlives the in-page login. */
+function useLinkedAd() {
+  const [focusAdId] = useState(() => adIdFromHash(window.location.hash) ?? undefined)
+  const initialView: View = focusAdId === undefined ? 'applications' : 'ads'
+  return { focusAdId, initialView }
+}
+
+function App() {
+  const { focusAdId, initialView } = useLinkedAd()
+  const [view, setView] = useState<View>(initialView)
+  const { user, loaded, handleUnauthorized, handleLogin, handleLogout } = useSession(() =>
+    setView('applications'),
+  )
 
   return (
     <>
@@ -68,16 +75,16 @@ function App() {
       <main>
         {loaded && !user && <LoginForm onLogin={handleLogin} />}
         {user && view === 'applications' && (
-          <ApplicationsView onUnauthorized={() => setUser(null)} />
+          <ApplicationsView onUnauthorized={handleUnauthorized} />
         )}
         {user && view === 'ads' && (
           <AdsView
-            onUnauthorized={() => setUser(null)}
+            onUnauthorized={handleUnauthorized}
             canRunAgent={user.agentAccess}
             focusAdId={focusAdId}
           />
         )}
-        {user && view === 'admin' && <AdminView onUnauthorized={() => setUser(null)} />}
+        {user && view === 'admin' && <AdminView onUnauthorized={handleUnauthorized} />}
       </main>
     </>
   )

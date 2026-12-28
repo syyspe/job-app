@@ -94,9 +94,6 @@ test('a 401 from the API calls onUnauthorized', async () => {
   renderView(onUnauthorized)
 
   await waitFor(() => expect(onUnauthorized).toHaveBeenCalled())
-  expect(screen.getByRole('alert')).toHaveTextContent(
-    'Your session expired — please log in again',
-  )
 })
 
 const addToggle = () => screen.getByRole('button', { name: 'Add an application' })

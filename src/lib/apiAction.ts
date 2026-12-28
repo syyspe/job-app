@@ -12,7 +12,6 @@ export function useApiAction(onUnauthorized: () => void) {
         if (successMessage) showSuccess(successMessage)
       } catch (error) {
         if (error instanceof UnauthorizedError) {
-          showError('Your session expired — please log in again')
           onUnauthorized()
           return
         }
