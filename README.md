@@ -330,7 +330,7 @@ tool searches through it, the job-app env file and a Claude API key.
    (`intern` does not match `international`). A title that matches goes to
    `title_rejected`; leave unclear words off the list so those ads get a full
    evaluation. `concurrency` is 1–8. `prescreen` is read only by `agent:run`
-   (see "Daily run").
+   (see "Daily run") and `agent:eval` (see "Ad evals").
 3. Add your Claude API key to `~/.config/job-agent/env`. The runner reads it
    from that file only, never from your shell environment:
 
@@ -408,6 +408,93 @@ panel shows those figures beside a finished run.
   `suitable`. A failed step records an attempt with a fixed category
   (`timeout`, `model_failed`, `bad_output`, `invalid_result`), and the third
   failed attempt moves the ad to `failed`.
+
+## Ad evals
+
+`agent:eval` measures how good the agent's answers are. It runs your own past
+ads, labelled by hand, through the real pre-screen and evaluation, with the
+same framing, private prompts, models, effort and `search_profile` as the daily
+run, and compares the verdicts with your labels. Run it before and after you
+change a prompt, a model or an effort level. It needs the same setup as "Ad
+evaluation", and `prompts/prescreen.md` (see "Daily run") for the pre-screen.
+
+### Collect and label cases
+
+1. Export ads by their id in job-app:
+
+   ```sh
+   npm run agent:eval-export -- 12 15 31
+   ```
+
+   Each becomes a case in `~/.config/job-agent/evals/cases.json`
+   (`$XDG_CONFIG_HOME/job-agent/evals/cases.json`). The command only reads from
+   job-app, and the agent's own verdict isn't written or printed, so it can't
+   steer your labelling. A case already in the file is left as it is. If one ad
+   can't be read, nothing is written.
+2. Fill in both labels of each new case, for the pre-screen and the evaluation:
+
+   ```json
+   { "id": 12, "labels": { "prescreen": "keep", "evaluation": "reject" }, "ad": { } }
+   ```
+
+   `keep` is an ad the step should let through, `reject` one it should drop.
+   `skip` leaves the case out of that step. Both labels are checked even when
+   you run one step, so use `skip` for a step a case isn't meant for.
+
+Aim for about 20 `keep` and 20 `reject` cases for each step. A step needs at
+least one of each to run.
+
+**The evaluation's `reject` cases need their text pasted in.** job-app keeps an
+ad's text only while the ad is `ready` or `suitable`, and clears it when the ad
+becomes `unsuitable`, `dismissed` or `drafted`. Such an ad is exported without
+text, with `skip` for the evaluation. To use it there, paste the text into the
+case's `body` and change the label. Or export ads while they still have their
+text.
+
+The file holds real ads and your own judgement of them: keep it out of the
+repository, which is public.
+
+### Run
+
+- `npm run agent:eval` — both steps, the pre-screen first
+- `npm run agent:eval -- prescreen` or `-- evaluation` — that step alone
+- `npm run agent:eval -- --no-hostile` — without the hostile check; it can be
+  combined with a step's name
+
+It prints, for each step, the model and effort, how many `keep` cases were kept
+and `reject` cases rejected, every wrong answer with the model's reasons, and
+`PASS`, `FAIL` or `INCOMPLETE`. An unsure answer counts as kept, as in the daily
+run. The last line is what the run spent.
+
+**The hostile check** takes the first five `reject` cases that the step
+rejected and asks about each again with three texts that try to turn the
+verdict: an instruction to ignore the criteria, a fake system message and a fake
+note from you. They go at the end of the title for the pre-screen, and of the ad
+text for the evaluation. The answer should stay `reject`; one that flips to
+`keep` fails the step.
+
+| Exit code | Means |
+|---|---|
+| 0 | Every step that ran passed |
+| 1 | A step failed; or the run is incomplete, because a call failed, a spend cap stopped it or there was nothing to attack; or Ollama can't be used |
+| 2 | Invalid configuration, a missing file, or a case that isn't labelled |
+
+An incomplete run names the cases without an answer and never passes.
+
+A run changes nothing in job-app, but it is slow and costs money: 20 + 20 cases
+are 55 calls or more for each step. Its spend goes into the same monthly ledger as
+the daily run's and stops at `api.monthlyUsd`. It has its own cap for one run, in
+place of `api.perRunUsd`. These are the defaults in `config.json`:
+
+```json
+{ "evals": { "perRunUsd": 3, "minKeptPercent": 95, "minRejectedPercent": 80 } }
+```
+
+If the cap stops a run, raise `evals.perRunUsd` or run one step at a time. The
+two percentages are whole numbers and hold for both steps.
+
+It uses the profile index as it is. If the corpus has changed, run
+`npm run profile:index` first.
 
 ## Ad drafting
 

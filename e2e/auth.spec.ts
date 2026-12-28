@@ -18,5 +18,6 @@ test('a reload keeps the session', async ({ page }) => {
 test('logging out brings the form back', async ({ page }) => {
   await logIn(page)
   await page.getByRole('button', { name: 'Log out' }).click()
-  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible()
+  // Exact: a toast's button, "Dismiss: … please log in again", matches too.
+  await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeVisible()
 })

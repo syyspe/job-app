@@ -59,6 +59,23 @@ export function loadDailyRunConfig(path: string): DailyRunConfig {
   return parseConfigFile(path, dailyRunConfigSchema)
 }
 
+const evalConfigSchema = z.object({
+  evals: z
+    .object({
+      perRunUsd: z.number().positive().default(3),
+      minKeptPercent: z.int().min(0).max(100).default(95),
+      minRejectedPercent: z.int().min(0).max(100).default(80),
+    })
+    .default({ perRunUsd: 3, minKeptPercent: 95, minRejectedPercent: 80 }),
+})
+
+export type EvalConfig = z.infer<typeof evalConfigSchema>['evals']
+
+// Only agent:eval reads the evals key.
+export function loadEvalConfig(path: string): EvalConfig {
+  return parseConfigFile(path, evalConfigSchema).evals
+}
+
 const sourceSchema = z.object({
   enabled: z.boolean(),
   termsCheckedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD').optional(),

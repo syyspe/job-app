@@ -102,16 +102,16 @@ access is out of scope.
 
 ## 3. What each step runs on
 
-The pre-screen and evaluation run on the Claude API, in `agent:run` and
-`agent:evaluate`. Drafting always runs on the sandboxed `claude -p`, in
+The pre-screen and evaluation run on the Claude API, in `agent:run`,
+`agent:evaluate` and `agent:eval`. Drafting always runs on the sandboxed `claude -p`, in
 `agent:draft`, and reads none of the `api` config.
 
 - Each API step's `RunStep` (`agent/runner/lib/evaluate.ts`,
   `(input: string) => Promise<SandboxResult>`) is the API step in §4. The
   step code (`evaluateAd`, `prescreenAd`, `writeDraft`) can't tell which of
   the two it runs on.
-- `agent:run` and `agent:evaluate` involve no sandbox, so they check none. The
-  Ollama health check still runs, because the `search_profile` tool needs it.
+- `agent:run`, `agent:evaluate` and `agent:eval` involve no sandbox, so they
+  check none. The Ollama health check still runs, because the `search_profile` tool needs it.
 - The sandbox and its version check (`job-search-agent.md` §2) apply to
   `agent:draft` only.
 
@@ -217,8 +217,8 @@ the API as a 4xx and counts as `model_failed`, its detail naming the model.
 the existing keys (`job-search-agent.md` §3's table gains this row in 049).
 The runner reads it with `util.parseEnv`, as it reads the others, never
 from `process.env`, so `sandboxEnv`'s exclusion of it for drafting still
-holds. `agent:run` and `agent:evaluate` require it: without it they exit 2
-with one stderr line. `agent:draft` doesn't read it.
+holds. `agent:run`, `agent:evaluate` and `agent:eval` require it: without it
+they exit 2 with one stderr line. `agent:draft` doesn't read it.
 
 **Spend** is controlled in three layers.
 
@@ -243,6 +243,9 @@ with one stderr line. `agent:draft` doesn't read it.
    `prices` needs an entry for every model `api.models` names. A missing
    one exits 2, so the cap can never run blind. The user copies the numbers
    from Anthropic's pricing page. The repo carries no prices.
+
+   `agent:eval` (068) takes its cap from `evals.perRunUsd`, default `3`, in
+   place of `api.perRunUsd`. Its spend goes into the same monthly ledger.
 
 2. **Per month (050).** `api.monthlyUsd`, default `30`. The ledger is a new
    state file, `~/.local/state/job-agent/api-spend.json`, written through a

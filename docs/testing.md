@@ -88,6 +88,7 @@ Nothing here reaches a real mailbox, job site, model or Ollama.
 | `fakeOllama.ts` | Ollama over HTTP, with repeatable vectors. `UNREACHABLE_URL` is one that refuses |
 | `fakeClaude.ts` | The `claude` CLI: an executable that records how it was called |
 | `fakeAnthropic.ts` | The Claude API client, answering from a script |
+| `fakeAnthropicServer.ts` | The Claude API over HTTP, for a command run as a process. Answers from a function of the request, or with `{}`, and keeps the request bodies |
 | `fakeSmtp.ts` | A mail server that can refuse, drop or hang |
 | `fakeMailbox.ts` | The alert mailbox, in memory |
 | `fakeSources.ts` | The polite HTTP client; also `fixture` and `alert` for connector tests |
@@ -99,8 +100,10 @@ Nothing here reaches a real mailbox, job site, model or Ollama.
 | `tempDir.ts` | A temp folder to write files into |
 | `profileFixture.ts` | A temp `HOME` with corpus, config and fake Ollama; `runNode` runs a command as a process |
 | `dailyRunFixture.ts` | Everything `runDaily` needs, recording each step and sent mail |
+| `evalFixture.ts` | A temp `HOME` with invented eval cases, prompts and config, plus fake Ollama and Claude API servers, for `eval.test.ts` and the demo |
+| `evalDemo.ts` | Not used by a test: `node agent/test/evalDemo.ts <scenario>` runs an eval command on that fixture and prints what it did |
 | `runCommandFixture.ts` | The script `cliError.test.ts` spawns |
-| `fakeHttp.ts` | JSON helpers for `fakeJobApp` |
+| `fakeHttp.ts` | JSON helpers for the fake job-app and Claude API servers |
 
 `agent/runner/lib/sources/fixtures/` holds one alert email and one ad page per
 source. They are synthetic: don't paste real ones in.
@@ -118,7 +121,9 @@ Both configs create a fresh temp database, seed it with the user in
 - **Check port 3002 first.** With the production config, anything already
   listening there gets tested instead of this branch.
 - **Specs share one database and can run in parallel.** Create rows with
-  unique names, and don't assert totals.
+  unique names, and don't assert totals. The specs share one user's list, so a
+  row can move off page 1 while others add theirs: `applications.spec.ts` sorts
+  by a late deadline to keep its own there.
 - `e2e/login.ts` has `logIn` and `logInAs`.
 - **Runs are stubs.** `AGENT_RUNNER_ROOT` points at `e2e/fixtures/runner/`,
   which has `run.ts` and `collect.ts` but no `draft.ts`. A spec that starts a

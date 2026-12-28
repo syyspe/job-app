@@ -29,9 +29,15 @@ export interface StepSpec {
   timeoutMs: number
 }
 
+export interface StepSettings {
+  model: string
+  effort: ApiConfig['effort'][ModelStep]
+}
+
 export interface Engine {
   budget: StepBudget
   stepFor(spec: StepSpec): RunStep
+  settings(step: ModelStep): StepSettings
 }
 
 export interface EngineDeps {
@@ -40,6 +46,8 @@ export interface EngineDeps {
   // Where the month's API spend is kept, in api-spend.json.
   stateDir: string
   searchProfile: (request: SearchRequest) => Promise<SearchResult[]>
+  // Replaces config's api.perRunUsd.
+  perRunUsd?: number
   // Tests only: stands in for the SDK client.
   messages?: MessagesApi
 }
@@ -56,21 +64,22 @@ export function createEngine(api: ApiConfig, deps: EngineDeps): Engine {
   const apiKey = loadApiKey(deps.envFile)
   const messages = deps.messages ?? new Anthropic({ apiKey }).messages
   const ledger = createSpendLedger(join(deps.stateDir, 'api-spend.json'), () => new Date())
-  const { perRunUsd, monthlyUsd, prices } = api
+  const { monthlyUsd, prices } = api
+  const perRunUsd = deps.perRunUsd ?? api.perRunUsd
   const budget = createRunBudget({ perRunUsd, monthlyUsd, prices, ledger })
+  const settings = (step: ModelStep): StepSettings => ({ model: api.models[step], effort: api.effort[step] })
   return {
     budget,
-    stepFor: ({ step, ...spec }) => {
-      const model = api.models[step]
-      const effort = api.effort[step]
-      return createApiStep({ ...spec, messages, model, effort, searchProfile: deps.searchProfile, budget })
-    },
+    settings,
+    stepFor: ({ step, ...spec }) =>
+      createApiStep({ ...spec, ...settings(step), messages, searchProfile: deps.searchProfile, budget }),
   }
 }
 
 // The Claude API engine the commands run on, with search_profile
-// answered in-process from the local index and the configured Ollama.
-export function loadEngine(env: Env, profile: ProfileConfig): Engine {
+// answered in-process from the local index and the configured Ollama. A given
+// perRunUsd replaces config's api.perRunUsd.
+export function loadEngine(env: Env, profile: ProfileConfig, perRunUsd?: number): Engine {
   const indexFile = indexPath(env)
   const search = { ollama: createOllama({ url: profile.ollamaUrl, model: profile.embeddingModel }), model: profile.embeddingModel }
   const searchProfile = (request: SearchRequest) => searchIndexFile(indexFile, search, request)
@@ -78,5 +87,6 @@ export function loadEngine(env: Env, profile: ProfileConfig): Engine {
     envFile: envPath(env),
     stateDir: stateDir(env),
     searchProfile,
+    perRunUsd,
   })
 }

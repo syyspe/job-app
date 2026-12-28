@@ -1,3 +1,4 @@
+import { formatSpend } from './apiBudget.ts'
 import type { DailyReport } from './dailyRun.ts'
 import { oneLine } from './oneLine.ts'
 import { adName, storyLines, storyOf } from './story.ts'
@@ -14,8 +15,7 @@ function summaryLine(report: DailyReport): string {
 
 // Last on stdout: the run panel reads the figures from this line.
 function spendLines({ apiSpend }: DailyReport): string[] {
-  if (!apiSpend) return []
-  return [`api: $${apiSpend.runUsd.toFixed(2)} run, $${apiSpend.monthUsd.toFixed(2)} month`]
+  return apiSpend ? [formatSpend(apiSpend)] : []
 }
 
 // What agent:run prints to stdout: the summary's own sentences, then the kept

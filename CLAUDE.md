@@ -43,6 +43,11 @@ verifier, Stage 4 and the autopilot run it after Test when it's set.
   evaluates ready ones on the Claude API. It reads `~/.config/job-agent/` and
   needs `ANTHROPIC_API_KEY` in its `env`, config's `api.prices` and the
   private prompt `prompts/evaluate.md` — see README's "Ad evaluation" section.
+  `npm run agent:eval-export -- <ad id>...` adds ads from job-app to
+  `~/.config/job-agent/evals/cases.json` for the user to label, and
+  `npm run agent:eval` (`-- prescreen|evaluation`, `-- --no-hostile`) runs the
+  labelled cases through the real steps and judges the answers: real API
+  calls, so only when the user asks — see README's "Ad evals" section.
   `npm run agent:draft -- <ad id>` turns one suitable ad into a draft
   application, always on `claude -p`, under `run.lock`, and re-runs the
   sandbox check itself after a `claude` update. The UI's Draft button spawns

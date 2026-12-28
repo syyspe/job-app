@@ -57,7 +57,7 @@ open:
 - `open` — areas known to need a doc that nobody has written yet. A file here
   has a home but isn't covered; the coverage line counts it separately.
 
-That is 177 files, by `git ls-files` with these pathspecs: `agent/` 76,
+That is 184 files, by `git ls-files` with these pathspecs: `agent/` 83,
 `src/` 47, `server/` 43, `mcp/` 10 and `index.html`.
 
 Excluded on purpose, so that a test edit never marks a doc stale:
@@ -90,6 +90,8 @@ a manifest, build config or CI file adds or removes one.
 | `agent/runner/commands/sync.ts` | `package.json`: `profile:sync` | Copies marked attachments and rebuilds the index |
 | `agent/runner/commands/sandboxCheck.ts` | `package.json`: `agent:sandbox-check` | Probes the `claude -p` sandbox |
 | `agent/runner/commands/evaluate.ts` | `package.json`: `agent:evaluate` | Screens and evaluates ads |
+| `agent/runner/commands/evalExport.ts` | `package.json`: `agent:eval-export` | Adds ads to the eval's cases file |
+| `agent/runner/commands/eval.ts` | `package.json`: `agent:eval` | Runs the labelled cases and judges the answers |
 | `agent/runner/commands/draft.ts` | `package.json`: `agent:draft`; spawned by `server/lib/agentRunner.ts` | Drafts one application |
 | `agent/runner/commands/collect.ts` | `package.json`: `agent:collect`; spawned by `server/lib/agentRunner.ts` | Reads alert mail into ads |
 | `agent/runner/commands/run.ts` | `package.json`: `agent:run`; spawned by `server/lib/agentRunner.ts` | The daily run |
@@ -127,7 +129,7 @@ keep by hand.
 | [profile-corpus](subsystems/profile-corpus/README.md) | Done | The profile index, its search and its commands |
 | [runner](subsystems/runner/README.md) | Done | The daily run, runner config and state, job-app client, sync, summary mail |
 | [ad-sources](subsystems/ad-sources/README.md) | Done | Mailbox, connectors, title rules, page fetching |
-| [model-steps](subsystems/model-steps/README.md) | Done | Pre-screen, evaluation and drafting; how each runs, spend caps, sandbox |
+| [model-steps](subsystems/model-steps/README.md) | Done | Pre-screen, evaluation and drafting; how each runs, spend caps, sandbox, evals |
 
 ### Tier 3 — modules (`docs/subsystems/<name>/modules/`)
 

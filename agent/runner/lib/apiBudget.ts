@@ -36,6 +36,11 @@ export interface RunBudgetOptions {
   ledger: SpendLedger
 }
 
+export function formatSpend(spend: ApiSpend | null): string {
+  if (!spend) return 'api: nothing spent'
+  return `api: $${spend.runUsd.toFixed(2)} run, $${spend.monthUsd.toFixed(2)} month`
+}
+
 export function responseCost(price: ModelPrice, usage: TokenUsage): number {
   const dollars =
     usage.input_tokens * price.inputPerMTok +
