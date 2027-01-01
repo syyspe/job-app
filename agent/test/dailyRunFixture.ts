@@ -35,6 +35,7 @@ export interface Overrides {
   prescreen?: () => Promise<PrescreenOutcome>
   alwaysSend?: boolean
   lanUrl?: string
+  progress?: DailyRunOptions['progress']
 }
 
 // A daily run against a fake job-app, recording each step it takes, each text
@@ -98,7 +99,7 @@ function fixtureOptions(fixture: Omit<DailyRunFixture, 'options' | 'close'>, ove
     },
     send: overrides.send ?? (async (message) => void (steps.push('send'), sent.push(message))),
     now: () => NOW,
-    progress: (text) => void progress.push(text),
+    progress: overrides.progress ?? ((text) => void progress.push(text)),
   }
 }
 
