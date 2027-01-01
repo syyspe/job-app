@@ -81,10 +81,15 @@ interface Run {
 // One step failing the user can act on doesn't stop the others; any other
 // error is our fault and ends the run.
 async function guarded<T>(run: Run, step: string, work: () => Promise<T>): Promise<T | null> {
+  const { progress } = run.options
+  progress(`${step} started`)
   try {
-    return await work()
+    const result = await work()
+    progress(`${step} finished`)
+    return result
   } catch (err) {
     if (!(err instanceof CliError)) throw err
+    progress(`${step} failed: ${err.message}`)
     run.report.failures.push({ step, message: err.message })
     return null
   }
@@ -99,9 +104,17 @@ async function collect({ options }: Run): Promise<CollectReport> {
   }
 }
 
+// Not guarded: an unhealthy Ollama is a skip, not a failure of the run.
+async function checkOllama({ checkHealth, progress }: DailyRunOptions): Promise<HealthResult> {
+  progress('Ollama check started')
+  const health = await checkHealth()
+  progress(health.ok ? 'Ollama check finished' : `Ollama check failed: ${health.reason}`)
+  return health
+}
+
 async function modelSteps(run: Run): Promise<void> {
   const { options, report } = run
-  const health = await options.checkHealth()
+  const health = await checkOllama(options)
   if (!health.ok) {
     report.skipped = { step: 'model steps', message: `Ollama health check failed: ${health.reason}` }
     return
