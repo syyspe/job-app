@@ -36,9 +36,9 @@ export interface DailyRunOptions {
   budget: StepBudget
   // Null when config has no syncFolder.
   sync: Omit<SyncOptions, 'jobApp'> | null
-  prescreen: Omit<PrescreenRunOptions, 'jobApp'>
-  fetch: Omit<FetchOptions, 'jobApp' | 'state'>
-  evaluation: Omit<EvaluationRunOptions, 'jobApp' | 'checkHealth'>
+  prescreen: Omit<PrescreenRunOptions, 'jobApp' | 'progress'>
+  fetch: Omit<FetchOptions, 'jobApp' | 'state' | 'progress'>
+  evaluation: Omit<EvaluationRunOptions, 'jobApp' | 'checkHealth' | 'progress'>
   summary: { recipient: string; alwaysSend: boolean; appUrl: string; lanUrl?: string }
   send: (message: MailMessage) => Promise<void>
   now: () => Date
@@ -119,15 +119,16 @@ async function modelSteps(run: Run): Promise<void> {
     report.skipped = { step: 'model steps', message: `Ollama health check failed: ${health.reason}` }
     return
   }
-  const { jobApp, sync, state, budget } = options
+  const { jobApp, sync, state, budget, progress } = options
   const canStart = () => budget.canStart()
   if (sync) report.sync = await guarded(run, 'sync', () => syncProfile({ ...sync, jobApp }))
-  report.prescreen = await guarded(run, 'pre-screen', () => runPrescreen({ ...options.prescreen, jobApp, canStart }))
+  const prescreenOptions = { ...options.prescreen, jobApp, canStart, progress }
+  report.prescreen = await guarded(run, 'pre-screen', () => runPrescreen(prescreenOptions))
   // After the pre-screen, whose verdict picks what to fetch, and only in a run
   // that can evaluate the text the same day.
-  const fetchOptions = { ...options.fetch, jobApp, state }
+  const fetchOptions = { ...options.fetch, jobApp, state, progress }
   report.fetch = await guarded(run, 'fetch', () => runFetch(fetchOptions))
-  const steps = { jobApp, checkHealth: async () => health, canStart }
+  const steps = { jobApp, checkHealth: async () => health, canStart, progress }
   report.evaluation = await guarded(run, 'evaluate', () => runEvaluation({ ...options.evaluation, ...steps }))
   // Guarded too: the budget reads the spend ledger, which may be invalid.
   await guarded(run, 'API spend', async () => {

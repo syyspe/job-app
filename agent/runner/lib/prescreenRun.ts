@@ -1,6 +1,7 @@
 import type { AdSummary, JobAppClient } from './jobApp.ts'
 import { mapLimit } from './mapLimit.ts'
 import type { PrescreenOutcome } from './prescreen.ts'
+import type { Progress } from './progress.ts'
 import type { RunnerConfig } from './runnerConfig.ts'
 import { failedAttempt } from './stepFailure.ts'
 import type { FailedAttempt } from './stepFailure.ts'
@@ -11,6 +12,7 @@ export interface PrescreenRunOptions {
   prescreen: (ad: AdSummary) => Promise<PrescreenOutcome>
   // Asked before each ad; an ad that doesn't start stays unscreened.
   canStart?: () => boolean
+  progress: Progress
 }
 
 export interface PrescreenReport {

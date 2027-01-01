@@ -1,6 +1,7 @@
 import { applyFetch, noFetches, recordBlocked } from './fetchOutcome.ts'
 import type { FetchCounts } from './fetchOutcome.ts'
 import type { AdSummary, JobAppClient } from './jobApp.ts'
+import type { Progress } from './progress.ts'
 import type { SourceConfig, SourcesConfig } from './runnerConfig.ts'
 import type { PoliteHttp, SourceConnector } from './sources/types.ts'
 import type { RunnerState } from './state.ts'
@@ -13,6 +14,7 @@ export interface FetchOptions {
   // The local date, YYYY-MM-DD, that a block is recorded under.
   today: string
   httpFor: (connector: SourceConnector) => PoliteHttp
+  progress: Progress
 }
 
 // One entry per enabled source that fetches.

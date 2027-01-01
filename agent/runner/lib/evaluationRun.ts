@@ -2,6 +2,7 @@ import type { HealthResult } from '../../profile/lib/ollama.ts'
 import type { EvaluationOutcome } from './evaluate.ts'
 import type { Ad, AdSummary, JobAppClient } from './jobApp.ts'
 import { mapLimit } from './mapLimit.ts'
+import type { Progress } from './progress.ts'
 import type { RunnerConfig } from './runnerConfig.ts'
 import { screenNewAds } from './screen.ts'
 import type { ScreenCounts } from './screen.ts'
@@ -15,6 +16,8 @@ export interface EvaluationRunOptions {
   evaluate: (ad: Ad) => Promise<EvaluationOutcome>
   // Asked before each ad; an ad that doesn't start stays ready, untouched.
   canStart?: () => boolean
+  // Only the daily run reports each ad; agent:evaluate passes none.
+  progress?: Progress
 }
 
 export interface EvaluationCounts {

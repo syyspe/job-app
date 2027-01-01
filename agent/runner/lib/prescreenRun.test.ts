@@ -30,6 +30,7 @@ function run(outcome: (ad: AdSummary) => PrescreenOutcome, perRunCap = 10, canSt
     config: { concurrency: 2, perRunCap, timeoutMs: 1000 },
     prescreen: async (ad) => (seen.push(ad.id), outcome(ad)),
     canStart,
+    progress: () => {},
   })
 }
 

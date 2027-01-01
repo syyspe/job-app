@@ -70,7 +70,7 @@ interface RunSetup {
 function run({ connectors, sources, http }: RunSetup) {
   const jobApp = createJobAppClient({ baseUrl: fake.url, username: fake.username, password: fake.password, envPath: 'env' })
   const httpFor = () => http ?? { dayEnded: false, get: async () => ({ kind: 'gone' as const }) }
-  return runFetch({ jobApp, connectors, sources, state, today: '2026-11-23', httpFor })
+  return runFetch({ jobApp, connectors, sources, state, today: '2026-11-23', httpFor, progress: () => {} })
 }
 
 test('requested mode fetches no ads', async () => {
