@@ -11,6 +11,7 @@
     "spec/*", "*/spec/*", "e2e/*", "*/e2e/*", "conftest.py", "test_*", "*/test_*",
     "*_test.*", "*_spec.*", "*.test.*", "*.spec.*", "*Test.*", "*Tests.*"
   ],
+  "e2e_files": ["e2e/*"],
   "security_paths": [
     "*auth*", "*login*", "*session*", "*password*", "*secret*", "*token*", "*crypt*",
     "*permission*", "*upload*", "*route*", "*endpoint*", "*controller*", "*middleware*",

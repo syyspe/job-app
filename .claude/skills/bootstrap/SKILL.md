@@ -212,7 +212,9 @@ Then, for the Node stacks, edit `playwright.config.ts`:
   `reuseExistingServer: false`, and `use.baseURL` set to that `url`, so
   tests go to `/`. A reused server may be another checkout's,
   so the tests would pass against code that isn't this branch's; a port
-  that's taken fails loudly instead.
+  that's taken fails loudly instead. Add `stdout: 'pipe'`: Playwright drops
+  the server's stdout by default, and `tsc` prints its errors there, so
+  without it a failed build only says "Exit code: 2".
 - Only the `chromium` project, so a run takes one browser.
 - `reporter: 'list'`. The generated `'html'` reporter opens its report when
   a test fails and waits for Ctrl+C unless `CI` is set, so the autopilot's
@@ -317,6 +319,9 @@ Edit:
   - `test_files` and `security_paths`: add a pattern if the stack keeps its
     tests, or its request handling, where none of the present ones match
     (Django → `*views.py`, `*forms.py`, `*settings.py`). `*` also matches `/`.
+  - `e2e_files`: with end-to-end tests (Step 4b), add `"e2e_files":
+    ["e2e/*"]`, the files the proof puts on the old code for its before shots.
+    Without them, leave the key out.
   - Leave the limits and the rest as they are.
 
 Delete:

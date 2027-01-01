@@ -1,10 +1,12 @@
 """Before and after, for web proof: the named e2e tests run once more, on the
 code the stream started from, so the page can show each screen as it was.
 
-The old code is checked out in a worktree of its own, with the branch's test
-files on top, since the tests that take the shots are usually new. A test
-that fails there is expected: what it changes isn't built yet. Its shots up
-to the failure are kept, and a screen it never reached is new.
+The old code is checked out in a worktree of its own, with the branch's e2e
+files on top, since the tests that take the shots are usually new. Its other
+tests stay as they were: a new one may import what the old code doesn't have,
+and break the build the E2E command starts with. An e2e test that fails there
+is expected: what it changes isn't built yet. Its shots up to the failure are
+kept, and a screen it never reached is new.
 """
 
 import tempfile
@@ -31,9 +33,9 @@ def show_before(entries, tree, settings):
     tree.git("worktree", "add", "--quiet", "--detach", folder, base)
     try:
         old = Repo(folder)
-        if tests := branch_tests(tree, base, settings, "d"):
-            old.git("checkout", head, "--", *tests)
-        if gone := branch_tests(tree, base, settings, "D"):
+        if changed := e2e_changes(tree, base, settings, "d"):
+            old.git("checkout", head, "--", *changed)
+        if gone := e2e_changes(tree, base, settings, "D"):
             old.git("rm", "--quiet", "--", *gone)
         command = project_command(tree.read("HEAD", "CLAUDE.md"), "E2E")
         names = [entry.test for entry in entries]
@@ -45,14 +47,14 @@ def show_before(entries, tree, settings):
     return base
 
 
-def branch_tests(tree, base, settings, kinds):
-    """The test files the branch changes in those ways: git's --diff-filter
+def e2e_changes(tree, base, settings, kinds):
+    """The e2e files the branch changes in those ways: git's --diff-filter
     letters, "d" for all but deleted, "D" for deleted. A moved file is both,
-    so the old code runs the same test files as the branch, and a test's
+    so the old code runs the same e2e files as the branch, and a test's
     name matches the same places in both runs."""
     changed = tree.git("-c", "core.quotePath=false", "diff", "--name-only", "-z", "--no-renames",
                        f"--diff-filter={kinds}", base, "HEAD").split("\0")  # fmt: skip
-    return [path for path in changed if path and matches(path, settings["test_files"])]
+    return [path for path in changed if path and matches(path, settings["e2e_files"])]
 
 
 def run_old(old, command, setup, names):

@@ -234,6 +234,31 @@ same "before: a test file the branch deletes passes" "$code" 0
 same "before: is gone on the old code" "$(sort "$fake/e2e.3.saw")" "A  tests/export.sh
 D  tests/moved.sh"
 
+# With e2e_files, the old code gets only the changes the E2E run needs: unit
+# tests stay as they were, since a new one may not build there.
+proved "$TO_TEST" "$WEB" && approves 1
+mkdir -p tests e2e && echo true | tee tests/gone.sh >e2e/gone.sh && commit "tests to delete" && git push -q origin main
+by_hand "git rebase -q main && git rm -q tests/gone.sh e2e/gone.sh && mkdir -p e2e && echo 'echo new' >e2e/new.sh && git add -A \
+  && git commit -qm 'Swap them' -m 'Test-change: swapped' -m 'Step: 2'"
+set_config 's|"before_after": true,|&\n  "e2e_files": ["e2e/*"],|'
+e2e_report true "[$SHOT]"
+autopilot
+same "before: with e2e_files passes" "$code" 0
+same "before: only those files change on the old code" "$(sort "$fake/e2e.3.saw")" "A  e2e/new.sh
+D  e2e/gone.sh"
+
+# What Playwright reports when its web server can't start, or a test file
+# can't load: no tests at all.
+NEVER_RAN='{"suites": [], "errors": [{"message": "Error: Process from config.webServer was not able to start. Exit code: 2"}]}'
+proved "$TO_TEST" "$WEB" && approves 1
+e2e_report true "[$SHOT]"
+echo "$NEVER_RAN" >"$fake/e2e.3.json"
+autopilot
+same "before: an E2E run that can't start there passes" "$code" 0
+expect "before: says so, with its output" "$(page)" '`fake-e2e` exited 0 before it ran any test:
+fake e2e ran'
+same "before: and calls no screen new for it" "$(page | grep -c 'New:')" 0
+
 # web_fails <name> <expected problem> [attachments] [ok] [errors]: the run
 # stops on the proof, with nothing spent on agents.
 web_fails() {
@@ -253,6 +278,13 @@ web_fails "a test with no screenshot" "it took no screenshot" "[]"
 TO_TEST="s|1. \`sh src/export.sh\` — prints a,b|1. e2e \`import page\` — x|"
 web_fails "a test that isn't there" 'e2e `import page`: the E2E run has no test of that name'
 TO_TEST="s|1. \`sh src/export.sh\` — prints a,b|1. e2e \`export page\` — the export page|"
+proved "$TO_TEST" "$WEB"
+set_config 's/"rework_rounds": 2/"rework_rounds": 0/'
+echo "$NEVER_RAN" >"$fake/e2e.json"
+autopilot
+same "web: a run that can't start stops" "$code $(calls)" "1 0"
+expect "web: and says so, with its output" "$out" 'e2e `export page`: `fake-e2e` exited 0 before it ran any test:
+fake e2e ran'
 proved "$TO_TEST" "$WEB"
 set_config 's/"rework_rounds": 2/"rework_rounds": 0/'
 autopilot
