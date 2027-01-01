@@ -12,6 +12,7 @@ import type { AdSummary, JobAppClient } from './jobApp.ts'
 import type { Mailbox } from './mailbox.ts'
 import { runPrescreen } from './prescreenRun.ts'
 import type { PrescreenReport, PrescreenRunOptions } from './prescreenRun.ts'
+import type { Progress } from './progress.ts'
 import type { MailMessage } from './smtp.ts'
 import type { RunnerState, SourceFailure } from './state.ts'
 import { hasNews, storyOf } from './story.ts'
@@ -41,6 +42,7 @@ export interface DailyRunOptions {
   summary: { recipient: string; alwaysSend: boolean; appUrl: string; lanUrl?: string }
   send: (message: MailMessage) => Promise<void>
   now: () => Date
+  progress: Progress
 }
 
 // What the summary reports beyond this run's own steps: the unreported failed

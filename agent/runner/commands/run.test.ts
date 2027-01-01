@@ -110,8 +110,18 @@ test('a stale lock is taken over, every step reports, and the lock is released',
 
   const result = await run()
 
-  expect(result.stdout).toBe(
+  expect(result.stdout.replaceAll(/^\d{2}:\d{2}:\d{2} /gm, '<time> ')).toBe(
     [
+      '<time> collect started',
+      '<time> collect failed: cannot reach mailbox at 127.0.0.1',
+      '<time> expire hand-overs started',
+      '<time> expire hand-overs finished',
+      '<time> Ollama check started',
+      '<time> Ollama check failed: unreachable',
+      '<time> news started',
+      '<time> news finished',
+      '<time> summary started',
+      '<time> summary failed: cannot reach mail server at 127.0.0.1',
       'Reading the alert emails failed: cannot reach mailbox at 127.0.0.1',
       'Sending the summary failed: cannot reach mail server at 127.0.0.1',
       'Pre-screening and evaluation were skipped: Ollama health check failed: unreachable',

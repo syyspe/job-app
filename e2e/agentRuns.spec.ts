@@ -63,6 +63,31 @@ test('Check mail starts a run, shows it running, then lists it as succeeded with
   await expect(panel.getByRole('button', { name: 'Check mail' })).toBeEnabled()
 })
 
+test('Run now shows progress while the run is going, then its closing lines', async ({ page }, testInfo) => {
+  await logIn(page)
+  await openInbox(page)
+  const panel = page.getByRole('region', { name: 'Runs' })
+  const attachScreen = async (name: string) =>
+    testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+
+  await panel.getByRole('button', { name: 'Run now' }).click()
+
+  const log = panel.getByRole('log', { name: 'Current run output' })
+  await expect(log).toHaveText(/\S/)
+  await attachScreen('run-in-progress')
+  await expect(panel.getByText(/^Running: Daily run/)).toBeVisible()
+  await expect(log).toHaveText(/^\d{2}:\d{2}:\d{2} collect started\n/)
+  await expect(log).toHaveText(/\d{2}:\d{2}:\d{2} pre-screen ad 412: Tester, Example Oy\s*$/)
+
+  const newest = panel.getByRole('list', { name: 'Recent runs' }).getByRole('listitem').first()
+  await expect(newest).toBeVisible({ timeout: 15_000 })
+  await attachScreen('run-finished')
+  await expect(newest).toContainText('Succeeded')
+  await expect(newest).toContainText('pre-screen ad 412: promising')
+  await expect(newest).toContainText('summary: nothing to report')
+  await expect(newest.getByText('API $0.32 run, $4.62 month')).toBeVisible()
+})
+
 test('the inbox with its run panel and a failed ad with its buttons fits a 360 px phone', async ({ page }) => {
   await page.setViewportSize(PHONE)
   await logIn(page)

@@ -21,6 +21,7 @@ import { acquireRunLock } from '../lib/lock.ts'
 import { openMailbox } from '../lib/mailbox.ts'
 import { loadEvaluationStep, loadPrescreenStep } from '../lib/modelSteps.ts'
 import { createPoliteHttp } from '../lib/politeHttp.ts'
+import { createProgress } from '../lib/progress.ts'
 import { loadDailyRunConfig, loadRunnerConfig, loadSourcesConfig } from '../lib/runnerConfig.ts'
 import { failureLines, runOutputLines } from '../lib/runOutput.ts'
 import { sendMail } from '../lib/smtp.ts'
@@ -89,6 +90,7 @@ function dailyOptions(setup: Setup, store: IndexStore | null): DailyRunOptions {
     },
     send: (message) => sendMail(message, { ...setup.smtp, envPath: envFile }),
     now: () => new Date(),
+    progress: createProgress(console.log, () => new Date()),
   }
 }
 
