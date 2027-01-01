@@ -2,6 +2,7 @@ import type { HealthResult } from '../../profile/lib/ollama.ts'
 import type { EvaluationOutcome } from './evaluate.ts'
 import type { Ad, AdSummary, JobAppClient } from './jobApp.ts'
 import { mapLimit } from './mapLimit.ts'
+import { adEnded, adStarted } from './progress.ts'
 import type { Progress } from './progress.ts'
 import type { RunnerConfig } from './runnerConfig.ts'
 import { screenNewAds } from './screen.ts'
@@ -53,12 +54,15 @@ interface Evaluated {
 // A failure is a same-state transition carrying its category: the server adds
 // the attempt and fails the ad on the third.
 async function evaluateOne(options: EvaluationRunOptions, summary: AdSummary): Promise<Evaluated> {
+  options.progress?.(adStarted('evaluate', summary))
   const outcome = await options.evaluate(await options.jobApp.getAd(summary.id))
   if (outcome.kind === 'evaluated') {
     const moved = await options.jobApp.transitionAd(summary.id, outcome.transition)
+    options.progress?.(adEnded('evaluate', summary, outcome.transition.to))
     return { moved, fitSummary: outcome.transition.evaluation.fitSummary, failure: null }
   }
   const moved = await options.jobApp.transitionAd(summary.id, { to: 'ready', error: outcome.category })
+  options.progress?.(adEnded('evaluate', summary, `failed: ${outcome.category}`))
   return { moved, fitSummary: null, failure: failedAttempt(summary, outcome) }
 }
 

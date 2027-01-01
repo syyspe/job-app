@@ -1,6 +1,7 @@
 import type { AdSummary, JobAppClient } from './jobApp.ts'
 import { mapLimit } from './mapLimit.ts'
 import type { PrescreenOutcome } from './prescreen.ts'
+import { adEnded, adStarted } from './progress.ts'
 import type { Progress } from './progress.ts'
 import type { RunnerConfig } from './runnerConfig.ts'
 import { failedAttempt } from './stepFailure.ts'
@@ -34,10 +35,16 @@ interface Prescreened {
 // step; the ad keeps its verdict where it was, is neither screened nor
 // fetched again, and a hand-over ad is dismissed later by expiry.
 async function prescreenOne(options: PrescreenRunOptions, ad: AdSummary): Promise<Prescreened> {
+  const { progress } = options
+  progress(adStarted('pre-screen', ad))
   const outcome = await options.prescreen(ad)
-  if (outcome.kind === 'failed') return { screened: null, failure: failedAttempt(ad, outcome) }
+  if (outcome.kind === 'failed') {
+    progress(adEnded('pre-screen', ad, `failed: ${outcome.category}`))
+    return { screened: null, failure: failedAttempt(ad, outcome) }
+  }
   const screened = await options.jobApp.setPrescreen(ad.id, outcome.prescreen)
   if (outcome.prescreen.verdict === 'not_promising') await options.jobApp.transitionAd(ad.id, { to: 'dismissed' })
+  progress(adEnded('pre-screen', ad, outcome.prescreen.verdict))
   return { screened, failure: null }
 }
 
