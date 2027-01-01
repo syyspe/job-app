@@ -35,16 +35,18 @@ export interface Overrides {
   prescreen?: () => Promise<PrescreenOutcome>
   alwaysSend?: boolean
   lanUrl?: string
+  progress?: DailyRunOptions['progress']
 }
 
-// A daily run against a fake job-app, recording each step it takes and each
-// summary it sends.
+// A daily run against a fake job-app, recording each step it takes, each text
+// it reports as progress and each summary it sends.
 export interface DailyRunFixture {
   fake: FakeJobApp
   state: RunnerState
   mailbox: FakeMailbox
   sent: MailMessage[]
   steps: string[]
+  progress: string[]
   options: (overrides?: Overrides) => DailyRunOptions
   close: () => Promise<void>
 }
@@ -63,7 +65,7 @@ function fetchingSource(steps: string[], id: string, mode: SourceConnector['mode
 }
 
 function fixtureOptions(fixture: Omit<DailyRunFixture, 'options' | 'close'>, overrides: Overrides): DailyRunOptions {
-  const { fake, state, mailbox, sent, steps } = fixture
+  const { fake, state, mailbox, sent, steps, progress } = fixture
   const jobApp = createJobAppClient({ baseUrl: fake.url, username: fake.username, password: fake.password, envPath: 'env' })
   const evaluation = { concurrency: 1, perRunCap: 1, timeoutMs: 1000 }
   return {
@@ -97,13 +99,14 @@ function fixtureOptions(fixture: Omit<DailyRunFixture, 'options' | 'close'>, ove
     },
     send: overrides.send ?? (async (message) => void (steps.push('send'), sent.push(message))),
     now: () => NOW,
+    progress: overrides.progress ?? ((text) => void progress.push(text)),
   }
 }
 
 export async function startDailyRun(): Promise<DailyRunFixture> {
   const fake = await startFakeJobApp()
   const dir = makeTempDir()
-  const parts = { fake, state: createRunnerState(dir.root), mailbox: fakeMailbox([]), sent: [], steps: [] }
+  const parts = { fake, state: createRunnerState(dir.root), mailbox: fakeMailbox([]), sent: [], steps: [], progress: [] }
   return {
     ...parts,
     options: (overrides = {}) => fixtureOptions(parts, overrides),

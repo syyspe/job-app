@@ -745,7 +745,10 @@ in order:
 
 A step that fails with an error the user can act on (job-app or the mailbox
 unreachable, a rejected login) becomes a problem and the later steps still
-run. Any other error ends the run with its stack. The command prints the same
+run. Any other error ends the run with its stack. While it runs, the command
+prints a line with the local time as each step starts and finishes or fails,
+and as each ad's pre-screen, fetch or evaluation starts and ends, so an
+interrupted run's output stops where the run did. At the end it prints the same
 sentences the summary uses, a `Kept:` line per kept ad, then `summary: sent`,
 `summary: nothing to report` or `summary: not sent`, and the `api:` line last
 (the run panel reads it). Failed steps also go to stderr. It exits 1 if any
@@ -754,8 +757,8 @@ step or the send failed; a skip alone exits 0, since the summary carries it.
 **The wrapper.** The scheduled task runs `agent/runner/daily-run.sh`, which
 appends all output to `logs/run-YYYY-MM-DD.log`. If job-app doesn't answer at
 `JOBAPP_API_URL`, the script starts `npm start` detached, logging to
-`logs/server.log`, and waits up to 120 s for it. It then runs `agent:run` and
-exits with its status. WSL may stop the distro, and the server with it, once
+`logs/server.log`, and waits up to 120 s for it. It then runs `agent:run`, logs
+`== <time> agent:run exited <status>` and exits with that status. WSL may stop the distro, and the server with it, once
 the task's `wsl.exe` exits; the next run starts it again.
 
 ## 10. Duunitori decision (046)

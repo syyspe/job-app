@@ -1,6 +1,8 @@
 import { applyFetch, noFetches, recordBlocked } from './fetchOutcome.ts'
 import type { FetchCounts } from './fetchOutcome.ts'
 import type { AdSummary, JobAppClient } from './jobApp.ts'
+import { adEnded, adStarted } from './progress.ts'
+import type { Progress } from './progress.ts'
 import type { SourceConfig, SourcesConfig } from './runnerConfig.ts'
 import type { PoliteHttp, SourceConnector } from './sources/types.ts'
 import type { RunnerState } from './state.ts'
@@ -13,6 +15,7 @@ export interface FetchOptions {
   // The local date, YYYY-MM-DD, that a block is recorded under.
   today: string
   httpFor: (connector: SourceConnector) => PoliteHttp
+  progress: Progress
 }
 
 // One entry per enabled source that fetches.
@@ -37,10 +40,12 @@ async function fetchSource(options: FetchOptions, connector: FetchingConnector):
   const ads = waiting.filter((ad) => ad.source === connector.id && wanted(ad, options.sources[connector.id]))
   for (const ad of ads) {
     if (http.dayEnded) break
+    options.progress(adStarted('fetch', ad))
     const result = await connector.fetchAd({ externalId: ad.externalId, url: ad.url, title: ad.title }, http)
     const outcome = await applyFetch(options.jobApp, ad, result)
     counts[outcome] += 1
     if (outcome === 'blocked') recordBlocked(options.state, connector.id, options.today)
+    options.progress(adEnded('fetch', ad, outcome))
   }
   return counts
 }

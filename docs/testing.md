@@ -111,7 +111,8 @@ Nothing here reaches a real mailbox, job site, model or Ollama.
 |---|---|
 | `tempDir.ts` | A temp folder to write files into |
 | `profileFixture.ts` | A temp `HOME` with corpus, config and fake Ollama; `runNode` runs a command as a process |
-| `dailyRunFixture.ts` | Everything `runDaily` needs, recording each step and sent mail |
+| `dailyRunFixture.ts` | Everything `runDaily` needs, recording each step, progress text and sent mail |
+| `progressDemo.ts` | Not used by a test: `node agent/test/progressDemo.ts` runs a daily run on that fixture and prints its output; with `interrupted`, the run is killed while evaluating |
 | `evalFixture.ts` | A temp `HOME` with invented eval cases, prompts and config, plus fake Ollama and Claude API servers, for `eval.test.ts` and the demo |
 | `evalDemo.ts` | Not used by a test: `node agent/test/evalDemo.ts <scenario>` runs an eval command on that fixture and prints what it did |
 | `runCommandFixture.ts` | The script `cliError.test.ts` spawns |
@@ -141,8 +142,9 @@ Both configs create a fresh temp database, seed it with the user in
 - `e2e/login.ts` has `logIn` and `logInAs`, which open the app first, and
   `submitLogin` for a login form that is already on the page.
 - **Runs are stubs.** `AGENT_RUNNER_ROOT` points at `e2e/fixtures/runner/`,
-  which has `run.ts` and `collect.ts` but no `draft.ts`. A spec that starts a
-  draft run needs that stub added.
+  which has `run.ts` and `collect.ts` but no `draft.ts`. `run.ts` stays running
+  for about 5 s, so that the panel can be seen while a run is going. A spec that
+  starts a draft run needs that stub added.
 
 ## Not covered by any test
 

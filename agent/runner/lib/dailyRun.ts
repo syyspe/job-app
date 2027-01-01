@@ -12,6 +12,7 @@ import type { AdSummary, JobAppClient } from './jobApp.ts'
 import type { Mailbox } from './mailbox.ts'
 import { runPrescreen } from './prescreenRun.ts'
 import type { PrescreenReport, PrescreenRunOptions } from './prescreenRun.ts'
+import type { Progress } from './progress.ts'
 import type { MailMessage } from './smtp.ts'
 import type { RunnerState, SourceFailure } from './state.ts'
 import { hasNews, storyOf } from './story.ts'
@@ -35,12 +36,13 @@ export interface DailyRunOptions {
   budget: StepBudget
   // Null when config has no syncFolder.
   sync: Omit<SyncOptions, 'jobApp'> | null
-  prescreen: Omit<PrescreenRunOptions, 'jobApp'>
-  fetch: Omit<FetchOptions, 'jobApp' | 'state'>
-  evaluation: Omit<EvaluationRunOptions, 'jobApp' | 'checkHealth'>
+  prescreen: Omit<PrescreenRunOptions, 'jobApp' | 'progress'>
+  fetch: Omit<FetchOptions, 'jobApp' | 'state' | 'progress'>
+  evaluation: Omit<EvaluationRunOptions, 'jobApp' | 'checkHealth' | 'progress'>
   summary: { recipient: string; alwaysSend: boolean; appUrl: string; lanUrl?: string }
   send: (message: MailMessage) => Promise<void>
   now: () => Date
+  progress: Progress
 }
 
 // What the summary reports beyond this run's own steps: the unreported failed
@@ -79,10 +81,15 @@ interface Run {
 // One step failing the user can act on doesn't stop the others; any other
 // error is our fault and ends the run.
 async function guarded<T>(run: Run, step: string, work: () => Promise<T>): Promise<T | null> {
+  const { progress } = run.options
+  progress(`${step} started`)
   try {
-    return await work()
+    const result = await work()
+    progress(`${step} finished`)
+    return result
   } catch (err) {
     if (!(err instanceof CliError)) throw err
+    progress(`${step} failed: ${err.message}`)
     run.report.failures.push({ step, message: err.message })
     return null
   }
@@ -97,22 +104,31 @@ async function collect({ options }: Run): Promise<CollectReport> {
   }
 }
 
+// Not guarded: an unhealthy Ollama is a skip, not a failure of the run.
+async function checkOllama({ checkHealth, progress }: DailyRunOptions): Promise<HealthResult> {
+  progress('Ollama check started')
+  const health = await checkHealth()
+  progress(health.ok ? 'Ollama check finished' : `Ollama check failed: ${health.reason}`)
+  return health
+}
+
 async function modelSteps(run: Run): Promise<void> {
   const { options, report } = run
-  const health = await options.checkHealth()
+  const health = await checkOllama(options)
   if (!health.ok) {
     report.skipped = { step: 'model steps', message: `Ollama health check failed: ${health.reason}` }
     return
   }
-  const { jobApp, sync, state, budget } = options
+  const { jobApp, sync, state, budget, progress } = options
   const canStart = () => budget.canStart()
   if (sync) report.sync = await guarded(run, 'sync', () => syncProfile({ ...sync, jobApp }))
-  report.prescreen = await guarded(run, 'pre-screen', () => runPrescreen({ ...options.prescreen, jobApp, canStart }))
+  const prescreenOptions = { ...options.prescreen, jobApp, canStart, progress }
+  report.prescreen = await guarded(run, 'pre-screen', () => runPrescreen(prescreenOptions))
   // After the pre-screen, whose verdict picks what to fetch, and only in a run
   // that can evaluate the text the same day.
-  const fetchOptions = { ...options.fetch, jobApp, state }
+  const fetchOptions = { ...options.fetch, jobApp, state, progress }
   report.fetch = await guarded(run, 'fetch', () => runFetch(fetchOptions))
-  const steps = { jobApp, checkHealth: async () => health, canStart }
+  const steps = { jobApp, checkHealth: async () => health, canStart, progress }
   report.evaluation = await guarded(run, 'evaluate', () => runEvaluation({ ...options.evaluation, ...steps }))
   // Guarded too: the budget reads the spend ledger, which may be invalid.
   await guarded(run, 'API spend', async () => {

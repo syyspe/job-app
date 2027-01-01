@@ -21,6 +21,7 @@ is [model-steps](../model-steps/README.md); what the server does with one is
 | What a connector must provide | `@file agent/runner/lib/sources/types.ts` |
 | Pull text, links or JSON-LD out of HTML | `@file agent/runner/lib/sources/html.ts` |
 | Request limits, headers, redirects | `@file agent/runner/lib/politeHttp.ts` |
+| What became of one ad's fetch | Its `fetch ad <id>` lines in the run's output: see [runner](../runner/README.md#summary-and-output) |
 | Which ads get their page opened | `wanted` in `@file agent/runner/lib/fetchRun.ts` |
 | How a title is rejected | `@file agent/runner/lib/titleRules.ts` |
 | Why Duunitori may be fetched | [job-search-agent](../../job-search-agent.md), section 10 |
