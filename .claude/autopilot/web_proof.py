@@ -49,8 +49,8 @@ def show_tests(entries, command, cwd):
 
 def e2e_run(command, cwd, names):
     """name -> (ok, shots, errors) for each named test that one run of the
-    E2E command ran, and why there are none if it wrote no report. The shots
-    are read before the report's folder goes."""
+    E2E command ran, and why there are none if it wrote no report or couldn't
+    start its tests. The shots are read before the report's folder goes."""
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         report = folder / "report.json"
@@ -58,20 +58,29 @@ def e2e_run(command, cwd, names):
         line = REPORTERS.format(report=shlex.quote(str(report)), pytest=pytest, command=command)
         exit_code, output = run_command(line, cwd)
         if report.exists():
-            return playwright_runs(report, names), ""
-        if (folder / "junit.xml").exists():
-            return pytest_runs(folder / "junit.xml", cwd, names), ""
-        return {}, (
-            f"`{command}` exited {exit_code} and wrote no report. Web proof needs "
-            "Playwright Test, or pytest-playwright 0.10.0 or later. An E2E command that "
-            "sets pytest's --junitxml itself overrides the runner's.\n"
-            f"{output[-2000:]}"
-        )
+            runs = playwright_runs(report, names)
+        elif (folder / "junit.xml").exists():
+            runs = pytest_runs(folder / "junit.xml", cwd, names)
+        else:
+            return {}, (
+                f"`{command}` exited {exit_code} and wrote no report. Web proof needs "
+                "Playwright Test, or pytest-playwright 0.10.0 or later. An E2E command that "
+                "sets pytest's --junitxml itself overrides the runner's.\n"
+                f"{output[-2000:]}"
+            )
+    if runs is None:
+        return {}, f"`{command}` exited {exit_code} before it ran any test:\n{output[-2000:]}"
+    return runs, ""
 
 
 def playwright_runs(report, names):
-    """name -> (ok, shots, errors) for each named test in the JSON report."""
-    found = list(every_spec(json.loads(report.read_text(encoding="utf-8"))))
+    """name -> (ok, shots, errors) for each named test in the JSON report.
+    None if Playwright stopped before any test, since its web server didn't
+    start or a test file didn't load: it writes a report all the same."""
+    results = json.loads(report.read_text(encoding="utf-8"))
+    found = list(every_spec(results))
+    if results["errors"] and not found:
+        return None
     runs = {}
     for name in names:
         if matching := named(name, found):

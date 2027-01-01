@@ -77,6 +77,30 @@ TO_DJANGO="s|1. \`sh src/export.sh\` — prints a,b|1. e2e \`test_import_page\` 
 django_fails "a test that isn't there" 'e2e `test_import_page`: the E2E run has no test of that name' "$AFTER"
 TO_DJANGO="s|1. \`sh src/export.sh\` — prints a,b|1. e2e \`test_export_page\` — the export page|"
 
+# never_ran [call]: what pytest reports when it can't import a test file. It
+# then runs none of the others.
+never_ran() {
+  cat >"$fake/e2e${1:+.$1}.xml" <<EOF
+<testsuites><testsuite name="pytest" errors="1" tests="1"><testcase classname="" name="e2e.test_new">
+ <error message="collection failure">ModuleNotFoundError: No module named 'nope'</error></testcase></testsuite></testsuites>
+EOF
+}
+proved "$TO_DJANGO" "$WEB" && approves 1
+junit "$AFTER"
+never_ran 3
+autopilot
+same "django: tests that can't load on the old code pass" "$code" 0
+expect "django: the page says so, with the output" "$(page)" '`fake-e2e` exited 0 before it ran any test:
+fake e2e ran'
+same "django: and calls no screen new for it" "$(page | grep -c 'New:')" 0
+proved "$TO_DJANGO" "$WEB"
+set_config 's/"rework_rounds": 2/"rework_rounds": 0/'
+never_ran
+autopilot
+same "django: tests that can't load stop" "$code $(calls)" "1 0"
+expect "django: and it says so, with the output" "$out" 'e2e `test_export_page`: `fake-e2e` exited 0 before it ran any test:
+fake e2e ran'
+
 proved "$TO_DJANGO" "$WEB" && approves 1
 junit "$AFTER"
 PYTEST_ADDOPTS=-q autopilot
