@@ -27,3 +27,8 @@ if [ -n "$url" ] && ! answering; then
 fi
 
 npm run --silent agent:run
+status=$?
+# Above 128 means a signal: 137 is a kill. No such line at all means that this
+# script was stopped too.
+echo "== $(date -Is) agent:run exited $status"
+exit "$status"
