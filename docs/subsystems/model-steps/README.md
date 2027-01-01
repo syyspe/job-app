@@ -52,6 +52,8 @@ to turn the other reasons into open questions.
 
 1. `runEvaluation` screens new titles, checks Ollama and lists the `ready` ads.
    `mapLimit` runs up to `concurrency` at a time and asks `canStart` before each.
+   Once the work on one ad throws, it starts no more, waits for the started ones
+   and throws the first error.
 2. `evaluateAd` sends the ad as JSON to its `RunStep`: a function from input text
    to an output or a failure category. Drafting has the same shape: step code
    can't tell the API from `claude -p`.
