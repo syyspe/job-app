@@ -68,6 +68,8 @@ It never drafts.
 
 **When a step fails.** `guarded` records a `CliError` as a failure and the later
 steps still run. Any other error is a bug and ends the run with its stack.
+The ads a failed step had started end before the next step starts. Ads that
+finished before the failure keep their stored verdicts but aren't in the summary.
 
 | Outcome | In the summary | Exit code |
 |---|---|---|
