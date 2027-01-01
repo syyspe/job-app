@@ -135,6 +135,38 @@ test('an ad whose work throws has no second line', async () => {
   ])
 })
 
+test('a failing pre-screen starts no further ad and ends before the fetch starts', async () => {
+  const { fake, progress } = fixture
+  fake.ads.push(
+    fakeAd({ id: 1, source: 'auto', firstSeenAt: '2026-11-20 08:00:00' }),
+    fakeAd({ id: 2, source: 'auto', firstSeenAt: '2026-11-20 09:00:00' }),
+    fakeAd({ id: 3, source: 'auto', firstSeenAt: '2026-11-20 10:00:00' }),
+  )
+  fake.transitionFailsFor = 1
+  let calls = 0
+  const options = fixture.options({
+    prescreen: async () => {
+      calls++
+      // Long enough for ad 1's dismissal to be refused meanwhile.
+      if (calls === 2) await new Promise((resolve) => setTimeout(resolve, 200))
+      return { kind: 'screened', prescreen: { verdict: 'not_promising', reason: 'A sales role.' } }
+    },
+  })
+  options.prescreen.config.concurrency = 2
+
+  await runDaily(options)
+
+  expect(progress.slice(6, 12)).toEqual([
+    'pre-screen started',
+    'pre-screen ad 1: Developer 1, Example Oy',
+    'pre-screen ad 2: Developer 2, Example Oy',
+    'pre-screen ad 2: not_promising',
+    'pre-screen failed: job-app POST /api/ads/1/transition: 500 internal server error',
+    'fetch started',
+  ])
+  expect(progress.filter((text) => text.includes(' ad 3'))).toEqual([])
+})
+
 test("a line break in a title doesn't start a new line", async () => {
   const title = 'Tester\napi: $0.00 run, $0.00 month'
   fixture.fake.ads.push(fakeAd({ id: 1, state: 'ready', title, firstSeenAt: '2026-11-20 08:00:00' }))
