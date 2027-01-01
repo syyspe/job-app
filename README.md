@@ -739,7 +739,12 @@ and alert sources must already be set up. Drafting is not needed: no
   records an attempt, and a 401, 403, 429 or 503 stops that source for the
   day as a `blocked` failure. The fetched ads are evaluated in the same run.
 
-  It prints the same sentences the summary opens with ("Read 2 new emails.
+  While it runs, it prints a line with the local time as each step starts and
+  ends, and as each ad's pre-screen, fetch or evaluation starts and ends
+  (`20:00:09 pre-screen ad 412: Tester, Example Oy`, then `20:00:14
+  pre-screen ad 412: promising`).
+
+  At the end it prints the same sentences the summary opens with ("Read 2 new emails.
   Pre-screening found 4 interesting job titles and set aside 9. Evaluation
   kept 1 of 4."), one sentence per problem, a `Kept:` line per kept ad, a
   `summary: sent | not sent | nothing to report` line and, when the Claude
@@ -766,7 +771,14 @@ and alert sources must already be set up. Drafting is not needed: no
   `npm start` if nothing answers at `JOBAPP_API_URL`, then runs `agent:run`.
   Its output is appended to
   `~/.local/state/job-agent/logs/run-YYYY-MM-DD.log`, and the output of a
-  job-app it started to `logs/server.log` in the same folder.
+  job-app it started to `logs/server.log` in the same folder. The log of each
+  run ends with `== <time> agent:run exited <status>`.
+
+  To read the log of a run that stopped early, look at its last lines. The
+  last step without a `finished` or `failed` line is where it stopped, and an
+  ad named there without an outcome is one it was working on. `exited 137`
+  means that `agent:run` was killed. No `exited` line means that the whole
+  task was stopped, for example because WSL shut down.
 
 ## Runs from the UI
 

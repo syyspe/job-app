@@ -77,7 +77,8 @@ end up in `last_error`.
 
 A transition to the ad's own state, with an `error`, records a failed attempt.
 It works from `new`, `awaiting_handover`, `ready` and `suitable`. The third
-(`MAX_ATTEMPTS`) moves the ad to `failed`.
+(`MAX_ATTEMPTS`) moves the ad to `failed`. In the daily run's progress lines,
+`failed: <category>` is one failed attempt, not the state.
 
 A fetched text the API refuses as too large never reaches the move to `ready`.
 The runner records it as a failed attempt with the category `too_large`.

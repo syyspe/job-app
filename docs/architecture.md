@@ -75,7 +75,8 @@ this are in the content plan, "Project-specific checks".
 ## One ad, end to end
 
 1. `agent:run` starts, from Windows Task Scheduler through
-   `@file agent/runner/daily-run.sh` or from the inbox's "Run now".
+   `@file agent/runner/daily-run.sh` or from the inbox's "Run now". It prints
+   each step and ad as it goes, to the day's log or the inbox's run panel.
 2. It reads new alert emails. The matching connector turns each into ads, and
    `POST /api/ads` stores them as `new`, or as `duplicate`.
 3. Title rules reject some. Claude pre-screens the rest from the title,

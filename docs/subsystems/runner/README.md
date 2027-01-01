@@ -1,6 +1,6 @@
 # Runner
 
-<!-- sources: agent/runner/daily-run.sh agent/runner/commands/collect.ts agent/runner/commands/draft.ts agent/runner/commands/evaluate.ts agent/runner/commands/run.ts agent/runner/commands/sync.ts agent/runner/lib/counted.ts agent/runner/lib/dailyRun.ts agent/runner/lib/env.ts agent/runner/lib/handoverExpiry.ts agent/runner/lib/jobApp.ts agent/runner/lib/lock.ts agent/runner/lib/oneLine.ts agent/runner/lib/runnerConfig.ts agent/runner/lib/runOutput.ts agent/runner/lib/smtp.ts agent/runner/lib/state.ts agent/runner/lib/story.ts agent/runner/lib/summary.ts agent/runner/lib/sync.ts -->
+<!-- sources: agent/runner/daily-run.sh agent/runner/commands/collect.ts agent/runner/commands/draft.ts agent/runner/commands/evaluate.ts agent/runner/commands/run.ts agent/runner/commands/sync.ts agent/runner/lib/counted.ts agent/runner/lib/dailyRun.ts agent/runner/lib/env.ts agent/runner/lib/handoverExpiry.ts agent/runner/lib/jobApp.ts agent/runner/lib/lock.ts agent/runner/lib/oneLine.ts agent/runner/lib/progress.ts agent/runner/lib/runnerConfig.ts agent/runner/lib/runOutput.ts agent/runner/lib/smtp.ts agent/runner/lib/state.ts agent/runner/lib/story.ts agent/runner/lib/summary.ts agent/runner/lib/sync.ts -->
 
 Up: [architecture](../../architecture.md) · Index: [content plan](../../content-plan.md)
 
@@ -22,6 +22,7 @@ Reading alerts is [ad-sources](../ad-sources/README.md); asking Claude is
 | A credential | `@file agent/runner/lib/env.ts` |
 | Call another job-app route | `@file agent/runner/lib/jobApp.ts` |
 | Wording of the summary and the output | `@file agent/runner/lib/story.ts`, then `summary.ts` or `runOutput.ts` |
+| The progress lines | `@file agent/runner/lib/progress.ts`; `guarded` prints each step's, the step itself each ad's |
 | When a waiting ad is given up | `@file agent/runner/lib/handoverExpiry.ts` |
 | Copying marked attachments into the corpus | `@file agent/runner/lib/sync.ts` |
 
@@ -43,8 +44,9 @@ before anything is touched.
 
 `@file agent/runner/daily-run.sh` is what the scheduled task starts. It appends
 to the day's log, starts job-app if nothing answers and waits up to about two
-minutes for it, then runs `agent:run`. The inbox's "Run now" starts `run.ts`
-directly. Then, in `runDaily`:
+minutes for it, then runs `agent:run`. Last it logs `agent:run exited <status>`
+and exits with that status. The inbox's "Run now" starts `run.ts` directly.
+Then, in `runDaily`:
 
 1. **Collect** the alert emails and apply the title rules.
 2. **Expire hand-overs.** An ad in `awaiting_handover` is dismissed
@@ -75,12 +77,28 @@ steps still run. Any other error is a bug and ends the run with its stack.
 
 ## Summary and output
 
-`storyOf` turns the report into sentences once: what the run did, and one per
-problem. `composeSummary` (the email) and `runOutputLines` (stdout, which the
-run panel shows) both use them, so the two always agree. Text from ads and APIs
-passes through `oneLine` in the problem sentences, the `Kept:` lines, the
-failure lines on stderr (`failureLines`) and everywhere in the email, so it
-can't start a line of its own there.
+**While it runs**, `agent:run` prints a line as each step, and each ad it
+pre-screens, fetches or evaluates, starts and ends:
+
+```text
+20:00:09 pre-screen started
+20:00:09 pre-screen ad 412: Tester, Example Oy
+20:00:14 pre-screen ad 412: promising
+20:00:14 pre-screen finished
+```
+
+`createProgress` adds the local time and passes the text through `oneLine`. Ads
+are worked on in parallel, so several can be open at once: an ad with no second
+line is one the run stopped on, or whose work threw. Only the daily run prints
+these; `agent:collect`, `agent:evaluate` and `agent:draft` don't.
+
+**When it has finished**, it prints the closing lines. `storyOf` turns the
+report into sentences once: what the run did, and one per problem.
+`composeSummary` (the email) and `runOutputLines` (stdout, which the run panel
+shows) both use them, so the two always agree. Text from ads and APIs passes
+through `oneLine` in the problem sentences, the `Kept:` lines, the failure lines
+on stderr (`failureLines`) and everywhere in the email, so it can't start a line
+of its own there.
 
 `sendMail` is a small SMTP client of our own: TLS on port 465, with the alert
 mailbox's login as sender. It sends the body as base64.
@@ -148,9 +166,10 @@ are exceptions: an unreadable `sandbox-check.json` counts as missing, and a
 - **`runSpend` in `@file src/lib/agentRuns.ts` parses the `api:` line** that
   `runOutput.ts` prints last. Its text is `formatSpend` in
   `@file agent/runner/lib/apiBudget.ts`. Change both together.
-- **Fetching is mostly silent.** The report holds counts for fetches, expired
-  hand-overs and synced files, but neither output prints them. A failed fetch
-  shows only as a block or once the ad has failed.
+- **The closing lines and the email leave fetching out.** The report holds
+  counts for fetches, expired hand-overs and synced files, but neither prints
+  them. A failed fetch shows there only as a block or once the ad has failed.
+  Each ad's progress line does show its outcome.
 - **The summary says "failed three times" for every failed ad**, also one that
   failed at once because its page was gone. The category in brackets tells.
 - **A promising title counts as news, but the email doesn't list it.** If
@@ -163,7 +182,10 @@ are exceptions: an unreadable `sandbox-check.json` counts as missing, and a
 
 `dailyRun.test.ts` and `dailyRun.budget.test.ts` run every step on
 `agent/test/dailyRunFixture.ts`. `run` and `sync` are also run as processes, and
-`smtp`, `jobApp` and `lock` have tests on local fakes. `daily-run.sh` has none.
+`smtp`, `jobApp` and `lock` have tests on local fakes.
+`dailyRun.progress.test.ts` covers the progress lines. `daily-run.test.ts` runs
+the script with a stub `npm` and checks its exit line; starting job-app has no
+test.
 
 ## Related
 

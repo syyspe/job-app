@@ -72,7 +72,8 @@ to turn the other reasons into open questions.
 
 An API failure also has a detail, the status and message, which is never sent to
 the server. `agent:evaluate` prints it for each failed attempt. `agent:run` shows
-it only beside an ad that reached `failed`; for the rest it gives a count.
+it only beside an ad that reached `failed`; for the rest it gives a count, and
+the category in the ad's progress line.
 
 ## How the steps run
 
